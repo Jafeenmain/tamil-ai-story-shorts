@@ -1,0 +1,36 @@
+name: Daily Tamil AI Story Short
+
+on:
+  schedule:
+    - cron: '30 13 * * *' # தினமும் மாலை 7:00 PM IST (UTC 1:30 PM)
+  workflow_dispatch:      # எப்போது வேண்டுமானாலும் நீங்களே கிளிக் செய்து இயக்கலாம்
+
+jobs:
+  generate-story-short:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: கோட்களைப் பெறுதல்
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 அமைத்தல்
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: FFmpeg மற்றும் தமிழ் ஃபாண்ட் நிறுவுதல்
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+
+      - name: Python பேக்கேஜ்கள் நிறுவுதல்
+        run: pip install -r requirements.txt
+
+      - name: AI கதை உருவாக்கி YouTube-ல் அப்லோட் செய்தல்
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          PRIVACY_STATUS: ${{ secrets.PRIVACY_STATUS }}
+        run: python main.py
