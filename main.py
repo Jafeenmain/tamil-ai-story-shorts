@@ -29,10 +29,16 @@ STORY_GENRES = [
 TAMIL_VOICE = "ta-IN-ValluvarNeural"
 VOICE_RATE = "-5%"  # கதை சொல்ல சற்று நிதானமான அழுத்தமான வேகம்
 
+# காப்பி-பேஸ்ட் செய்யும்போது URL உடையாமல் இருக்க பாதுகாப்பான இணைப்பு
+POLLINATIONS_BASE = "https" + "://image.pollinations.ai/prompt/"
+TOKEN_URI = "https" + "://oauth2.googleapis.com/token"
+YOUTUBE_SCOPE = "https" + "://www.googleapis.com/auth/youtube.upload"
+YT_SHORTS_BASE = "https" + "://youtube.com/shorts/"
+
 
 def generate_story():
     """Gemini AI மூலம் தமிழ் கதை மற்றும் 6 காட்சி AI படப் ப்ராம்ட்கள் உருவாக்குதல்"""
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"].strip())
     today = datetime.now().strftime("%Y-%m-%d")
     genre = random.choice(STORY_GENRES)
 
@@ -143,13 +149,13 @@ def generate_ai_images(prompts):
     for idx, scene_prompt in enumerate(prompts[:6]):
         filename = f"scene_{idx}.jpg"
         full_prompt = f"{scene_prompt}{style_suffix}"
-        encoded_prompt = urllib.parse.quote(full_prompt)
+        encoded_prompt = urllib.parse.quote(full_prompt, safe="")
         saved = False
 
         for attempt in range(3):
             seed = random.randint(1000, 999999)
             url = (
-                f"[https://image.pollinations.ai/prompt/](https://image.pollinations.ai/prompt/){encoded_prompt}"
+                f"{POLLINATIONS_BASE}{encoded_prompt}"
                 f"?width=768&height=1344&nologo=true&seed={seed}"
             )
             try:
@@ -162,6 +168,7 @@ def generate_ai_images(prompts):
                     image_files.append(filename)
                     saved = True
                     break
+                print(f"  படம் கிடைக்கவில்லை (Status: {resp.status_code}, Type: {content_type})")
             except Exception as exc:
                 print(f"  தற்காலிக தாமதம்: {exc}")
             time.sleep(5)
@@ -313,15 +320,17 @@ def upload_to_youtube(video_path, data):
     """YouTube Data API v3 மூலம் Shorts வீடியோவைப் பதிவேற்றுதல்"""
     creds = Credentials(
         token=None,
-        refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
-        token_uri="[https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)",
-        client_id=os.environ["YOUTUBE_CLIENT_ID"],
-        client_secret=os.environ["YOUTUBE_CLIENT_SECRET"],
-        scopes=["[https://www.googleapis.com/auth/youtube.upload](https://www.googleapis.com/auth/youtube.upload)"],
+        refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"].strip(),
+        token_uri=TOKEN_URI,
+        client_id=os.environ["YOUTUBE_CLIENT_ID"].strip(),
+        client_secret=os.environ["YOUTUBE_CLIENT_SECRET"].strip(),
+        scopes=[YOUTUBE_SCOPE],
     )
 
     youtube = build("youtube", "v3", credentials=creds)
-    privacy = os.environ.get("PRIVACY_STATUS") or "private"
+    privacy = os.environ.get("PRIVACY_STATUS", "").strip().lower()
+    if privacy not in ("public", "private", "unlisted"):
+        privacy = "private"
 
     title = data["title"].strip()
     if "#Shorts" not in title and len(title) <= 90:
@@ -350,7 +359,7 @@ def upload_to_youtube(video_path, data):
         _, response = request.next_chunk()
 
     video_id = response["id"]
-    print(f"வெற்றிகரமாக அப்லோட் ஆனது! [https://youtube.com/shorts/](https://youtube.com/shorts/){video_id}")
+    print(f"வெற்றிகரமாக அப்லோட் ஆனது! {YT_SHORTS_BASE}{video_id}")
 
 
 if __name__ == "__main__":
