@@ -11,32 +11,36 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 # ==========================================================
-# செட்டிங்ஸ் — ₹500 மாதாந்திர பட்ஜெட் & 60 விநாடி Shorts
+# Settings — ₹500 Monthly Budget & 60-Second Tamil Shorts
 # ==========================================================
-# 5 காட்சிகள் = தினமும் 1 வீடியோ போட்டால் மாதம் சுமார் ₹469 ($5 வரம்பிற்குள் நிற்கும்)
+# 5 scenes = ~₹469/month for daily uploads (stops cleanly at $5 cap)
 NUM_SCENES = 5
-MAX_VIDEO_SECONDS = 59.0        # Shorts-க்காக 60 விநாடிக்குள் துல்லியமாக இருக்க
+MAX_VIDEO_SECONDS = 59.0        # Keeps video strictly under 60s for Shorts
 
-SHOW_ENGLISH_SUBTITLES = True   # சப்டைட்டில் வேண்டாம் என்றால் False என மாற்றவும்
-SUBTITLE_FONT_SIZE = 9          # சிறிய அளவு: 8 அல்லது 9 | சற்று பெரியது: 11
+SHOW_ENGLISH_SUBTITLES = True   # Set False to completely remove subtitles
+SUBTITLE_FONT_SIZE = 9          # Small & clean: 8 or 9 | Medium: 11
 
-# ஆண் குரல் (திகில் & வரலாற்றுக்கு சிறந்தது): "ta-IN-ValluvarNeural"
-# பெண் குரல் வேண்டுமென்றால்: "ta-IN-PallaviNeural"
+# Tamil voiceover subscribe line appended naturally at the end
+SUBSCRIBE_OUTRO_TAMIL = "மேலும் பயனுள்ள வீடியோக்களுக்கு இந்த சேனலை சப்ஸ்கிரைப் செய்யவும்."
+SUBSCRIBE_OUTRO_ENGLISH = "Subscribe to this channel for more useful videos."
+
+# Male voice (best for strange/mysterious facts): "ta-IN-ValluvarNeural"
+# Female voice: "ta-IN-PallaviNeural"
 TAMIL_VOICE = "ta-IN-ValluvarNeural"
 VOICE_RATE = "-7%"
 
-STORY_GENRES = [
-    "நடுங்க வைக்கும் குட்டித் திகில் கதை (தமிழ்நாட்டுப் பின்னணி, எதிர்பாராத மர்ம முடிவு)",
-    "அதிர்ச்சியூட்டும் பண்டைய தமிழ் வரலாற்று ரகசியம் அல்லது மர்மக் கோயில் கதை",
-    "உலக வரலாற்றில் யாரும் விளக்க முடியாத உண்மையான மர்ம நிகழ்வு",
-    "நள்ளிரவுப் பயணத்தில் நடக்கும் திகில் மர்மக் கதை (சஸ்பென்ஸ் திருப்பத்துடன்)",
-    "நெஞ்சைத் தொடும் உணர்ச்சிகரமான மற்றும் ஆழமான திருப்பம் கொண்ட குட்டிக் கதை",
+STRANGE_TOPICS = [
+    "இயற்கை மற்றும் விலங்குகளின் விசித்திரமான, யாரும் எளிதில் நம்பாத நடத்தை அல்லது நிகழ்வு",
+    "அறிவியல் மற்றும் விண்வெளியில் நடந்த வினோதமான, வியப்பூட்டும் உண்மைத் தகவல்",
+    "வரலாறு மற்றும் பண்டைய நாகரிகங்களில் பதிவான விசித்திரமான, சுவாரசியமான ரகசியம்",
+    "மனித உடல் அல்லது மூளை பற்றிய விசித்திரமான, அதிர்ச்சியூட்டும் உண்மை",
+    "உலகில் உள்ள வினோதமான இடங்கள் அல்லது அரிய நிகழ்வுகள் பற்றிய ஒரு சுவாரசியத் தகவல்",
 ]
 
-# Google AI பட மாடல்கள் (முதலில் Nano Banana 2.1, பிஸியாக இருந்தால் 3.1 Flash Lite Image)
+# Google AI Image Models (Nano Banana 2.1 primary, 3.1 Flash Lite Image fallback)
 IMAGE_MODELS = ["gemini-nano-banana-2.1", "gemini-3.1-flash-lite-image"]
 
-# காப்பி-பேஸ்ட் செய்யும்போது URL உடையாமல் இருக்க பாதுகாப்பான இணைப்பு
+# Safe URL construction so copy-paste never breaks links
 TOKEN_URI = "https" + "://oauth2.googleapis.com/token"
 YOUTUBE_SCOPE = "https" + "://www.googleapis.com/auth/youtube.upload"
 YT_SHORTS_BASE = "https" + "://youtube.com/shorts/"
@@ -46,51 +50,52 @@ def get_genai_client():
     return genai.Client(api_key=os.environ["GEMINI_API_KEY"].strip())
 
 
-def generate_story(client, num_scenes):
-    """Gemini AI மூலம் 55-60 விநாடி தமிழ் கதை, ஆங்கில சப்டைட்டில் மற்றும் 5 படப் ப்ராம்ட்கள் உருவாக்குதல்"""
+def generate_strange_info(client, num_scenes):
+    """Generate one strange Tamil information Short (~55-59s), English subtitles, and 5 image prompts."""
     today = datetime.now().strftime("%Y-%m-%d")
-    genre = random.choice(STORY_GENRES)
-    words_per_scene = "22 முதல் 26" if num_scenes == 5 else "26 முதல் 30"
+    topic = random.choice(STRANGE_TOPICS)
+    words_per_scene = "20 முதல் 24" if num_scenes == 5 else "24 முதல் 28"
 
     scene_examples = ",\n        ".join(
         [
-            f'{{"tamil_text": "காட்சி {i + 1} தமிழ் வசனம்", '
-            f'"english_subtitle": "Clear English translation for scene {i + 1}", '
+            f'{{"tamil_text": "காட்சி {i + 1} தமிழ் விளக்கம்", '
+            f'"english_subtitle": "Clear English subtitle for scene {i + 1}", '
             f'"image_prompt": "Scene {i + 1} detailed cinematic English visual prompt"}}'
             for i in range(num_scenes)
         ]
     )
 
     models_to_try = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite"]
-    story_data = None
+    info_data = None
 
     for length_try in range(2):
         extra_rule = ""
         if length_try == 1:
             extra_rule = (
-                "\nமுக்கிய எச்சரிக்கை: முந்தைய கதை மிகவும் சிறியதாக இருந்தது. "
+                "\nமுக்கிய எச்சரிக்கை: முந்தைய விளக்கம் மிகவும் சிறியதாக இருந்தது. "
                 f"இந்த முறை ஒவ்வொரு காட்சியிலும் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகள் "
-                "இருக்கும்படி (மொத்தம் 115 முதல் 130 தமிழ் வார்த்தைகள்) விரிவாக எழுது."
+                "இருக்கும்படி (மொத்தம் 105 முதல் 120 தமிழ் வார்த்தைகள்) விரிவாக எழுது."
             )
 
         prompt = f"""
         இன்றைய தேதி: {today}
-        கதை வகை: {genre}
+        தகவல் வகை: {topic}
 
-        YouTube Shorts-க்காக (சரியாக 55 முதல் 60 விநாடிகள் ஓடும் அளவுக்கு) பார்வையாளர்களை கடைசி விநாடி வரை கட்டிப்போடும் ஒரு தமிழ் கதை உருவாக்கி, அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
+        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
 
         விதிகள்:
-        1. முதல் காட்சி மிகத் தீவிரமான ஆர்வத்தைத் தூண்டும் Hook ஆக இருக்க வேண்டும்.
-        2. கடைசி காட்சியில் அதிர்ச்சியான அல்லது சிந்திக்க வைக்கும் திருப்பம் (Twist) இருக்க வேண்டும்.
-        3. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில் (மொத்தம் 110 முதல் 128 தமிழ் வார்த்தைகள்) இயல்பாகப் பேசுவது போல் இருக்க வேண்டும். எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
-        4. ஒவ்வொரு காட்சியின் english_subtitle-ம் அந்தத் தமிழ் வசனத்தின் தெளிவான, இயல்பான ஆங்கில மொழிபெயர்ப்பாக (16 முதல் 22 ஆங்கில வார்த்தைகள்) இருக்க வேண்டும்.
-        5. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, கதாபாத்திரத்தின் முகபாவனை, கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
+        1. முதல் காட்சி பார்வையாளர்களை உடனே நிறுத்திப் பார்க்க வைக்கும் விசித்திரமான Hook ஆக இருக்க வேண்டும்.
+        2. நடுக் காட்சிகள் அந்த விசித்திரமான நிகழ்வு அல்லது உண்மை எப்படி நடக்கிறது/இருக்கிறது என்பதை எளிமையாகவும் சுவாரசியமாகவும் விளக்க வேண்டும்.
+        3. கடைசி காட்சியில் மனதைக் கவரும் அல்லது வியப்பூட்டும் ஒரு முக்கிய உண்மை/முடிவு இருக்க வேண்டும்.
+        4. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில் (மொத்தம் 100 முதல் 118 தமிழ் வார்த்தைகள்) இயல்பாகப் பேசுவது போல் இருக்க வேண்டும். எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
+        5. ஒவ்வொரு காட்சியின் english_subtitle-ம் அந்தத் தமிழ் வசனத்தின் தெளிவான, சுருக்கமான ஆங்கில மொழிபெயர்ப்பாக (14 முதல் 18 ஆங்கில வார்த்தைகள்) இருக்க வேண்டும்.
+        6. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
 
         கீழே உள்ள சரியான JSON வடிவத்தில் மட்டும் பதில் கொடு:
         {{
-          "title": "கவர்ச்சியான தமிழ் தலைப்பு (75 எழுத்துகளுக்குள், கடைசியில் #Shorts சேர்க்கவும்)",
-          "description": "2 வரி சுவாரசியமான தமிழ் விளக்கம் மற்றும் #Shorts #TamilStories #TamilHorror #TamilHistory ஹேஷ்டேக்குகள்",
-          "tags": ["Tamil Stories", "Tamil Horror Story", "Tamil History", "AI Story Tamil", "Shorts"],
+          "title": "விசித்திரமான தகவலைக் கூறும் கவர்ச்சியான தமிழ் தலைப்பு (75 எழுத்துகளுக்குள், கடைசியில் #Shorts சேர்க்கவும்)",
+          "description": "இந்த விசித்திரமான தகவலின் 2 வரி தமிழ் சுருக்கம் மற்றும் #Shorts #StrangeFacts #TamilFacts #UnknownFacts #TamilShorts ஹேஷ்டேக்குகள்",
+          "tags": ["Strange Facts Tamil", "Unknown Facts Tamil", "Tamil Facts", "Science Facts Tamil", "Shorts"],
           "scenes": [
             {scene_examples}
           ]
@@ -103,7 +108,7 @@ def generate_story(client, num_scenes):
         for attempt in range(3):
             for model_name in models_to_try:
                 try:
-                    print(f"  {model_name} மூலம் 60 விநாடி கதை எழுதப்படுகிறது (சுற்று {attempt + 1})...")
+                    print(f"  Generating strange fact with {model_name} (attempt {attempt + 1})...")
                     response = client.models.generate_content(
                         model=model_name,
                         contents=prompt,
@@ -112,7 +117,7 @@ def generate_story(client, num_scenes):
                     break
                 except Exception as exc:
                     last_error = exc
-                    print(f"  {model_name} தற்காலிக பிஸி: {exc}")
+                    print(f"  {model_name} busy: {exc}")
                     time.sleep(5)
             if response is not None:
                 break
@@ -128,19 +133,18 @@ def generate_story(client, num_scenes):
         parsed = json.loads(raw_text)
         scenes = parsed.get("scenes", [])[:num_scenes]
         total_words = sum(len(s.get("tamil_text", "").split()) for s in scenes)
-        story_data = parsed
+        info_data = parsed
 
-        if len(scenes) >= num_scenes and total_words >= 95:
-            print(f"  மொத்த தமிழ் வார்த்தைகள்: {total_words}")
+        if len(scenes) >= num_scenes and total_words >= 85:
+            print(f"  Total Tamil words: {total_words}")
             break
 
-        print(f"  கதை சற்று சிறியது ({total_words} வார்த்தைகள்) — 60 விநாடிக்கு ஏற்றபடி விரிவாக்கப்படுகிறது...")
+        print(f"  Script too short ({total_words} words), retrying for ~60s length...")
 
-    return story_data
+    return info_data
 
 
 def format_srt_time(seconds):
-    """விநாடிகளை SRT நேர வடிவமாக மாற்றுதல்"""
     ms = max(0, int(round(seconds * 1000)))
     hours = ms // 3600000
     ms %= 3600000
@@ -152,7 +156,6 @@ def format_srt_time(seconds):
 
 
 def split_subtitle_chunks(text, max_words=6):
-    """ஆங்கில சப்டைட்டிலைச் சிறிய 4-6 வார்த்தை வரிகளாகப் பிரித்தல்"""
     words = text.strip().split()
     if not words:
         return []
@@ -168,7 +171,6 @@ def split_subtitle_chunks(text, max_words=6):
 
 
 def get_audio_duration(filepath):
-    """ஆடியோ கோப்பின் துல்லியமான நீளத்தைப் பெறுதல்"""
     output = subprocess.check_output(
         [
             "ffprobe",
@@ -184,39 +186,51 @@ def get_audio_duration(filepath):
     return float(output.decode().strip())
 
 
+def synth_tts_segment(text, out_file):
+    for attempt in range(3):
+        try:
+            subprocess.run(
+                [
+                    "edge-tts",
+                    "--voice",
+                    TAMIL_VOICE,
+                    f"--rate={VOICE_RATE}",
+                    "--text",
+                    text,
+                    "--write-media",
+                    out_file,
+                ],
+                check=True,
+            )
+            return get_audio_duration(out_file)
+        except Exception as exc:
+            if attempt == 2:
+                raise exc
+            time.sleep(2)
+
+
 def create_voice_and_english_subtitles(scenes):
-    """தமிழ் குரல் உருவாக்கி 60 விநாடிக்குள் பொருத்தி ஆங்கில SRT உருவாக்குதல்"""
+    """Generate Tamil voiceover with subscribe outro, fit under 60s, and build synced English SRT."""
     seg_files = []
     scene_durations = []
+    subtitle_segments = []
 
     for idx, scene in enumerate(scenes):
         tamil_text = scene["tamil_text"].strip()
+        english_text = scene.get("english_subtitle", "").strip()
         seg_file = f"seg_{idx}.mp3"
 
-        for attempt in range(3):
-            try:
-                subprocess.run(
-                    [
-                        "edge-tts",
-                        "--voice",
-                        TAMIL_VOICE,
-                        f"--rate={VOICE_RATE}",
-                        "--text",
-                        tamil_text,
-                        "--write-media",
-                        seg_file,
-                    ],
-                    check=True,
-                )
-                break
-            except Exception as exc:
-                if attempt == 2:
-                    raise exc
-                time.sleep(2)
-
-        seg_dur = get_audio_duration(seg_file)
+        seg_dur = synth_tts_segment(tamil_text, seg_file)
         seg_files.append(seg_file)
         scene_durations.append(seg_dur)
+        subtitle_segments.append((seg_dur, english_text))
+
+    # Append spoken Tamil subscribe call-to-action at the end of the last scene
+    outro_file = "seg_outro.mp3"
+    outro_dur = synth_tts_segment(SUBSCRIBE_OUTRO_TAMIL, outro_file)
+    seg_files.append(outro_file)
+    scene_durations[-1] += outro_dur
+    subtitle_segments.append((outro_dur, SUBSCRIBE_OUTRO_ENGLISH))
 
     with open("audio_concat.txt", "w", encoding="utf-8") as f:
         for sf in seg_files:
@@ -245,7 +259,7 @@ def create_voice_and_english_subtitles(scenes):
 
     if raw_total > 59.5:
         speed = min(raw_total / MAX_VIDEO_SECONDS, 1.35)
-        print(f"  ஆடியோ {raw_total:.1f} விநாடியாக இருந்தது — {MAX_VIDEO_SECONDS:.0f} விநாடிக்குள் சரிசெய்யப்படுகிறது...")
+        print(f"  Audio was {raw_total:.1f}s — adjusting to fit {MAX_VIDEO_SECONDS:.0f}s ({speed:.2f}x)...")
         subprocess.run(
             [
                 "ffmpeg",
@@ -263,6 +277,7 @@ def create_voice_and_english_subtitles(scenes):
             check=True,
         )
         scene_durations = [d / speed for d in scene_durations]
+        subtitle_segments = [(d / speed, txt) for d, txt in subtitle_segments]
     else:
         os.replace("voice_raw.m4a", "voice.m4a")
 
@@ -270,8 +285,7 @@ def create_voice_and_english_subtitles(scenes):
     current_time = 0.0
     srt_index = 1
 
-    for scene, seg_dur in zip(scenes, scene_durations):
-        english_text = scene.get("english_subtitle", "").strip()
+    for seg_dur, english_text in subtitle_segments:
         chunks = split_subtitle_chunks(english_text, max_words=6)
         if chunks:
             total_chars = sum(max(1, len(c)) for c in chunks)
@@ -303,7 +317,7 @@ def create_voice_and_english_subtitles(scenes):
 
 
 def generate_google_ai_images(client, prompts):
-    """Google Gemini Nano Banana 2.1 மூலம் உயர் தர 9:16 AI படங்களை உருவாக்குதல்"""
+    """Generate 9:16 HD images via Google Gemini Nano Banana 2.1."""
     image_files = []
     style_suffix = (
         " Vertical 9:16 portrait composition, cinematic photorealistic film still, "
@@ -319,8 +333,8 @@ def generate_google_ai_images(client, prompts):
             for model_name in IMAGE_MODELS:
                 try:
                     print(
-                        f"  Google படம் {idx + 1}/{len(prompts)} உருவாக்கப்படுகிறது "
-                        f"({model_name}, முயற்சி {attempt + 1})..."
+                        f"  Generating Google image {idx + 1}/{len(prompts)} "
+                        f"({model_name}, attempt {attempt + 1})..."
                     )
                     response = client.models.generate_content(
                         model=model_name,
@@ -353,9 +367,9 @@ def generate_google_ai_images(client, prompts):
 
                     if saved:
                         break
-                    print(f"  {model_name} படம் திருப்பி அனுப்பவில்லை; மீண்டும் முயற்சி...")
+                    print(f"  {model_name} returned no image; retrying...")
                 except Exception as exc:
-                    print(f"  {model_name} பிழை: {exc}")
+                    print(f"  {model_name} error: {exc}")
                     time.sleep(4)
 
             if saved:
@@ -369,7 +383,7 @@ def generate_google_ai_images(client, prompts):
 
     if not image_files:
         raise RuntimeError(
-            "Google AI படங்களை உருவாக்க முடியவில்லை. Paid Billing மற்றும் Prepay பேலன்ஸ் செயலில் உள்ளதா எனச் சரிபார்க்கவும்."
+            "Failed to generate Google AI images. Check that Paid Billing is active and balance/spend cap is available."
         )
 
     while len(image_files) < len(prompts):
@@ -379,9 +393,9 @@ def generate_google_ai_images(client, prompts):
 
 
 def prepare_final_audio(voice_file):
-    """ரெப்போசிட்டரியில் bgm.mp3 இருந்தால் 12% சத்தத்தில் பின்னணி இசையாகச் சேர்த்தல்"""
+    """Mix bgm.mp3 at 12% volume if present in the repository."""
     if os.path.exists("bgm.mp3"):
-        print("  bgm.mp3 கண்டறியப்பட்டது — பின்னணி இசை சேர்க்கப்படுகிறது...")
+        print("  bgm.mp3 found — mixing background music...")
         subprocess.run(
             [
                 "ffmpeg",
@@ -409,7 +423,7 @@ def prepare_final_audio(voice_file):
 
 
 def build_story_video(image_files, scene_durations, audio_file):
-    """High-Bitrate HD தரத்தில் Zoom எஃபெக்ட் மற்றும் சிறிய ஆங்கில சப்டைட்டில் சேர்த்தல்"""
+    """Render 1080x1920 HD video with smooth zoom effects and small English subtitles."""
     fps = 30
     clip_files = []
 
@@ -522,7 +536,7 @@ def build_story_video(image_files, scene_durations, audio_file):
 
 
 def upload_to_youtube(video_path, data):
-    """YouTube Data API v3 மூலம் Shorts வீடியோவைப் பதிவேற்றுதல்"""
+    """Upload the final Short via YouTube Data API v3."""
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"].strip(),
@@ -545,7 +559,7 @@ def upload_to_youtube(video_path, data):
         "snippet": {
             "title": title[:95],
             "description": data["description"],
-            "tags": data.get("tags", ["Tamil Stories", "Shorts"]),
+            "tags": data.get("tags", ["Strange Facts Tamil", "Shorts"]),
             "categoryId": "24",
         },
         "status": {
@@ -564,30 +578,30 @@ def upload_to_youtube(video_path, data):
         _, response = request.next_chunk()
 
     video_id = response["id"]
-    print(f"வெற்றிகரமாக அப்லோட் ஆனது! {YT_SHORTS_BASE}{video_id}")
+    print(f"Uploaded successfully! {YT_SHORTS_BASE}{video_id}")
 
 
 if __name__ == "__main__":
     genai_client = get_genai_client()
 
-    print(f"1. Gemini மூலம் 60 விநாடி ({NUM_SCENES} காட்சி) தமிழ் கதை உருவாக்கப்படுகிறது...")
-    story = generate_story(genai_client, NUM_SCENES)
-    scenes = story["scenes"][:NUM_SCENES]
-    print("தலைப்பு:", story["title"])
+    print(f"1. Generating strange Tamil info ({NUM_SCENES} scenes)...")
+    info_data = generate_strange_info(genai_client, NUM_SCENES)
+    scenes = info_data["scenes"][:NUM_SCENES]
+    print("Title:", info_data["title"])
 
-    print("2. தமிழ் குரல் மற்றும் சிறிய ஆங்கில சப்டைட்டில் உருவாக்கப்படுகிறது...")
+    print("2. Creating Tamil voiceover with subscribe outro and English subtitles...")
     voice_file, durations, total_dur = create_voice_and_english_subtitles(scenes)
-    print(f"இறுதி கதை நீளம்: {total_dur:.1f} விநாடிகள் ({len(scenes)} காட்சிகள்)")
+    print(f"Final video duration: {total_dur:.1f}s ({len(scenes)} scenes)")
 
-    print(f"3. Google AI மூலம் {len(scenes)} உயர் தர 9:16 படங்கள் உருவாக்கப்படுகின்றன...")
+    print(f"3. Generating {len(scenes)} HD 9:16 images via Google AI...")
     prompts = [s["image_prompt"] for s in scenes]
     images = generate_google_ai_images(genai_client, prompts)
 
-    print("4. ஆடியோ தயார் செய்யப்படுகிறது...")
+    print("4. Preparing audio track...")
     audio_track = prepare_final_audio(voice_file)
 
-    print("5. High-Bitrate HD Zoom எஃபெக்ட் மற்றும் சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
+    print("5. Rendering HD video with zoom effects and English subtitles...")
     final_video = build_story_video(images, durations, audio_track)
 
-    print("6. YouTube-ல் பதிவேற்றப்படுகிறது...")
-    upload_to_youtube(final_video, story)
+    print("6. Uploading to YouTube...")
+    upload_to_youtube(final_video, info_data)
