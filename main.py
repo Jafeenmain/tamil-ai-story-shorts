@@ -168,4 +168,208 @@ def generate_ai_images(prompts):
 
         if not saved and image_files:
             # ஒரு படம் மட்டும் தோல்வியடைந்தால் முந்தைய படத்தை மீண்டும் பயன்படுத்தும்
-            image_files.append(image
+            image_files.append(image_files[-1])
+
+        time.sleep(2)
+
+    if not image_files:
+        raise RuntimeError("AI படங்களை உருவாக்க முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலவும்.")
+
+    return image_files
+
+
+def prepare_final_audio():
+    """ரெப்போசிட்டரியில் bgm.mp3 கோப்பு இருந்தால் அதை 12% சத்தத்தில் பின்னணி இசையாகச் சேர்க்கும்"""
+    if os.path.exists("bgm.mp3"):
+        print("  bgm.mp3 கண்டறியப்பட்டது! பின்னணி இசை சேர்க்கப்படுகிறது...")
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                "voice.mp3",
+                "-stream_loop",
+                "-1",
+                "-i",
+                "bgm.mp3",
+                "-filter_complex",
+                "[0:a]volume=1.0[v];[1:a]volume=0.12[b];[v][b]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                "-map",
+                "[aout]",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "final_audio.m4a",
+            ],
+            check=True,
+        )
+        return "final_audio.m4a"
+    return "voice.mp3"
+
+
+def build_story_video(image_files, audio_duration, audio_file):
+    """ஒவ்வொரு AI படத்திற்கும் மெதுவான Zoom-In/Zoom-Out எஃபெக்ட் + தமிழ் சப்டைட்டில் சேர்த்தல்"""
+    fps = 30
+    scene_dur = audio_duration / len(image_files)
+    frames = max(30, int(scene_dur * fps) + 4)
+    fade_out_start = max(0.4, scene_dur - 0.25)
+    clip_files = []
+
+    for idx, img_path in enumerate(image_files):
+        clip_name = f"clip_{idx}.mp4"
+
+        # இரட்டைப் படைக் காட்சிகளுக்கு மெதுவாக Zoom-In, ஒற்றைப் படைக் காட்சிகளுக்கு மெதுவாக Zoom-Out
+        if idx % 2 == 0:
+            zoom_filter = (
+                f"zoompan=z='min(zoom+0.0008,1.22)':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                f"d={frames}:s=1080x1920:fps={fps}"
+            )
+        else:
+            zoom_filter = (
+                f"zoompan=z='if(lte(on,1),1.22,max(1.0,zoom-0.0008))':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                f"d={frames}:s=1080x1920:fps={fps}"
+            )
+
+        vf_chain = (
+            f"scale=1620:2880:force_original_aspect_ratio=increase,"
+            f"crop=1620:2880,{zoom_filter},"
+            f"fade=t=in:st=0:d=0.25,fade=t=out:st={fade_out_start:.2f}:d=0.25,"
+            f"format=yuv420p"
+        )
+
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                img_path,
+                "-vf",
+                vf_chain,
+                "-t",
+                f"{scene_dur:.2f}",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                clip_name,
+            ],
+            check=True,
+        )
+        clip_files.append(clip_name)
+
+    with open("concat.txt", "w", encoding="utf-8") as f:
+        for cf in clip_files:
+            f.write(f"file '{cf}'\n")
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        "concat.txt",
+        "-i",
+        audio_file,
+    ]
+
+    if os.path.exists("subs.srt") and os.path.getsize("subs.srt") > 0:
+        subtitle_style = (
+            "FontName=Noto Sans Tamil,FontSize=14,PrimaryColour=&H0000FFFF,"
+            "OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,"
+            "Alignment=2,MarginV=68"
+        )
+        cmd += ["-vf", f"subtitles=subs.srt:force_style='{subtitle_style}'"]
+
+    cmd += [
+        "-map",
+        "0:v",
+        "-map",
+        "1:a",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-shortest",
+        "final_story_short.mp4",
+    ]
+
+    subprocess.run(cmd, check=True)
+    return "final_story_short.mp4"
+
+
+def upload_to_youtube(video_path, data):
+    """YouTube Data API v3 மூலம் Shorts வீடியோவைப் பதிவேற்றுதல்"""
+    creds = Credentials(
+        token=None,
+        refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
+        token_uri="[https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)",
+        client_id=os.environ["YOUTUBE_CLIENT_ID"],
+        client_secret=os.environ["YOUTUBE_CLIENT_SECRET"],
+        scopes=["[https://www.googleapis.com/auth/youtube.upload](https://www.googleapis.com/auth/youtube.upload)"],
+    )
+
+    youtube = build("youtube", "v3", credentials=creds)
+    privacy = os.environ.get("PRIVACY_STATUS") or "private"
+
+    title = data["title"].strip()
+    if "#Shorts" not in title and len(title) <= 90:
+        title = f"{title} #Shorts"
+
+    body = {
+        "snippet": {
+            "title": title[:95],
+            "description": data["description"],
+            "tags": data.get("tags", ["Tamil Stories", "Shorts"]),
+            "categoryId": "24",  # 24 = Entertainment (கதைகள் / திகில் / வரலாறு)
+        },
+        "status": {
+            "privacyStatus": privacy,
+            "selfDeclaredMadeForKids": False,
+        },
+    }
+
+    media = MediaFileUpload(
+        video_path, chunksize=1024 * 1024, resumable=True, mimetype="video/mp4"
+    )
+    request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+
+    response = None
+    while response is None:
+        _, response = request.next_chunk()
+
+    video_id = response["id"]
+    print(f"வெற்றிகரமாக அப்லோட் ஆனது! [https://youtube.com/shorts/](https://youtube.com/shorts/){video_id}")
+
+
+if __name__ == "__main__":
+    print("1. Gemini மூலம் தமிழ் கதை உருவாக்கப்படுகிறது...")
+    story = generate_story()
+    print("தலைப்பு:", story["title"])
+
+    print("2. தமிழ் குரல் மற்றும் சப்டைட்டில் உருவாக்கப்படுகிறது...")
+    duration = create_voice_and_subtitles(story["story_script"])
+    print(f"கதை நீளம்: {duration:.1f} விநாடிகள்")
+
+    print("3. 6 AI படங்கள் உருவாக்கப்படுகின்றன...")
+    images = generate_ai_images(story["image_prompts"])
+
+    print("4. ஆடியோ தயார் செய்யப்படுகிறது...")
+    audio_track = prepare_final_audio()
+
+    print("5. Zoom எஃபெக்ட் மற்றும் சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
+    final_video = build_story_video(images, duration, audio_track)
+
+    print("6. YouTube-ல் பதிவேற்றப்படுகிறது...")
+    upload_to_youtube(final_video, story)
