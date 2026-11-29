@@ -18,11 +18,11 @@ NUM_SCENES = 5
 MAX_VIDEO_SECONDS = 59.0        # Shorts & Reels-க்காக 60 விநாடிக்குள் துல்லியமாக இருக்க
 
 SHOW_ENGLISH_SUBTITLES = True   # சப்டைட்டில் வேண்டாம் என்றால் False என மாற்றவும்
-SUBTITLE_FONT_SIZE = 9          # சிறிய அளவு: 8 அல்லது 9 | சற்று பெரியது: 11
+SUBTITLE_FONT_SIZE = 8          # சிறிய அளவு: 8 அல்லது 9 | முக்கியக் காட்சிகளை மறைக்காதவாறு
 
 # வீடியோ முடிவில் சேரும் இயல்பான தமிழ் சப்ஸ்கிரைப் குரல்
 SUBSCRIBE_OUTRO_TAMIL = "இந்த மாதிரி இன்னும் பல சுவாரசியமான தகவல்களுக்கு, இப்பவே சேனலை சப்ஸ்கிரைப் பண்ணிக்கோங்க."
-SUBSCRIBE_OUTRO_ENGLISH = "Subscribe to this channel for more interesting facts."
+SUBSCRIBE_OUTRO_ENGLISH = "Subscribe for more wild facts."
 
 # ஒவ்வொரு வீடியோவுக்கும் ஆண்/பெண் குரல் தானாக மாறும்
 TAMIL_VOICES = [
@@ -38,7 +38,7 @@ SLOT_7PM_TOPICS = [
     "இயற்கை மற்றும் விலங்குகளின் விசித்திரமான, யாரும் எளிதில் நம்பாத நடத்தை அல்லது நிகழ்வு",
     "அறிவியல் மற்றும் விண்வெளியில் நடந்த வினோதமான, வியப்பூட்டும் உண்மைத் தகவல்",
     "மனித உடல் அல்லது மூளை பற்றிய விசித்திரமான, அதிர்ச்சியூட்டும் உண்மை",
-    "கடலுக்கு அடியில் உள்ள வினோதமான உயிரினங்கள் அல்லது அரிய இயற்கை அதிசயம்",
+    "கடலுக்கு அடியில் உள்ள விசித்திரமான உயிரினங்கள் அல்லது அரிய இயற்கை அதிசயம்",
 ]
 
 SLOT_10PM_TOPICS = [
@@ -83,7 +83,7 @@ def save_topic_to_history(title):
 
 
 def generate_strange_info(client, num_scenes, past_topics):
-    """Gemini AI மூலம் இயல்பான பேச்சுத்தமிழில் 55-59 விநாடி ஸ்கிரிப்ட் உருவாக்குதல்"""
+    """Gemini AI மூலம் வலுவான Hook, காட்சிக்கு ஏற்ப மாறுபடும் வேகம்/திருப்பம் மற்றும் சுருக்கமான சப்டைட்டில் உருவாக்குதல்"""
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist)
     today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
@@ -110,7 +110,8 @@ def generate_strange_info(client, num_scenes, past_topics):
     scene_examples = ",\n        ".join(
         [
             f'{{"tamil_text": "காட்சி {i + 1} இயல்பான பேச்சுத்தமிழ் விளக்கம்", '
-            f'"english_subtitle": "Clear English subtitle for scene {i + 1}", '
+            f'"english_subtitle": "Short punchy subtitle for scene {i + 1}", '
+            f'"pace": "slow_mystery", '
             f'"image_prompt": "Scene {i + 1} detailed cinematic English visual prompt"}}'
             for i in range(num_scenes)
         ]
@@ -135,12 +136,13 @@ def generate_strange_info(client, num_scenes, past_topics):
         "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
 
         விதிகள்:
-        1. முதல் காட்சி பார்வையாளர்களை உடனே நிறுத்திப் பார்க்க வைக்கும் விசித்திரமான Hook ஆக இருக்க வேண்டும்.
-        2. நடுக் காட்சிகள் அந்த விசித்திரமான நிகழ்வு அல்லது உண்மை எப்படி நடக்கிறது/இருக்கிறது என்பதை எளிமையாகவும் சுவாரசியமாகவும் விளக்க வேண்டும்.
-        3. கடைசி காட்சியில் மனதைக் கவரும் அல்லது வியப்பூட்டும் ஒரு முக்கிய உண்மை/முடிவு இருக்க வேண்டும்.
-        4. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில், செய்தி வாசிப்பது போல் இல்லாமல், ஒரு YouTuber நண்பரிடம் சுவாரசியமாகப் பேசுவது போல் இயல்பான பேச்சுத்தமிழில் இருக்க வேண்டும். சரியான இடங்களில் கமா (,) மற்றும் முற்றுப்புள்ளி (.) இட்டு எழுது (அப்போதுதான் குரலில் இயல்பான இடைவெளி வரும்). எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
-        5. ஒவ்வொரு காட்சியின் english_subtitle-ம் அந்தத் தமிழ் வசனத்தின் தெளிவான, சுருக்கமான ஆங்கில மொழிபெயர்ப்பாக (14 முதல் 18 ஆங்கில வார்த்தைகள்) இருக்க வேண்டும்.
-        6. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
+        1. முதல் காட்சி (Scene 1 - முதல் 2–3 விநாடி Hook): "இன்று நாம்...", "வாங்க பார்க்கலாம்..." போன்ற சாதாரண முன்னுரைகளைத் தவிர்த்து, உடனே யோசிக்க வைக்கும் முரண்பாடு (Paradox), அதிர்ச்சி தரும் எண், அல்லது கவனத்தை இழுக்கும் கேள்வியுடன் நேரடியாகத் தொடங்க வேண்டும். முதல் காட்சியின் படமும் (image_prompt) கண்களை உடனே இழுக்கும் உயர்-முரண்பாடு (high-contrast visual) கொண்டதாக இருக்க வேண்டும்.
+        2. நடுக் காட்சிகள் (Scenes 2–4): அந்த விசித்திரமான உண்மை எப்படி நடக்கிறது என்பதை எளிமையாகவும் சுவாரசியமாகவும் விளக்க வேண்டும். முக்கியமான திருப்பம் (twist/reveal) வரும் காட்சிகளில் சற்று அழுத்தமான, நெருக்கமான காட்சிகள் அமைய வேண்டும்.
+        3. கடைசி காட்சி (Scene 5): மனதைக் கவரும் அல்லது வியப்பூட்டும் ஒரு முக்கிய உண்மை/முடிவு இருக்க வேண்டும்.
+        4. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில், செய்தி வாசிப்பது போல் இல்லாமல், ஒரு YouTuber நண்பரிடம் சுவாரசியமாகப் பேசுவது போல் இயல்பான பேச்சுத்தமிழில் இருக்க வேண்டும். சரியான இடங்களில் கமா (,) மற்றும் முற்றுப்புள்ளி (.) இட்டு எழுது. எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
+        5. ஒவ்வொரு காட்சியின் english_subtitle-ம் கீழே சிறியதாக வரும்; முக்கியக் காட்சிப் பொருட்களை மறைக்காதவாறு மிகச் சுருக்கமாகவும் தெளிவாகவும் (8 முதல் 11 ஆங்கில வார்த்தைகளுக்குள்) இருக்க வேண்டும்.
+        6. ஒவ்வொரு காட்சிக்கும் "pace" மதிப்பை "slow_mystery" (அமைதியான/மர்மமான காட்சி) அல்லது "intense_twist" (முக்கியத் திருப்பம்/அழுத்தமான காட்சி) என இரண்டில் ஒன்றைத் தேர்ந்தெடு.
+        7. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
 
         கீழே உள்ள சரியான JSON வடிவத்தில் மட்டும் பதில் கொடு:
         {{
@@ -206,7 +208,8 @@ def format_srt_time(seconds):
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{ms:03d}"
 
 
-def split_subtitle_chunks(text, max_words=6):
+def split_subtitle_chunks(text, max_words=5):
+    """கீழே வரும் சப்டைட்டில் காட்சியின் முக்கியப் பகுதியை மறைக்காதவாறு சிறிய துண்டுகளாகப் பிரித்தல்"""
     words = text.strip().split()
     if not words:
         return []
@@ -348,7 +351,7 @@ def create_voice_and_english_subtitles(scenes):
     srt_index = 1
 
     for seg_dur, english_text in subtitle_segments:
-        chunks = split_subtitle_chunks(english_text, max_words=6)
+        chunks = split_subtitle_chunks(english_text, max_words=5)
         if chunks:
             total_chars = sum(max(1, len(c)) for c in chunks)
             chunk_start = current_time
@@ -384,6 +387,7 @@ def generate_google_ai_images(client, prompts):
     style_suffix = (
         " Vertical 9:16 portrait composition, cinematic photorealistic film still, "
         "shot on 35mm cinema lens, dramatic volumetric lighting, sharp focus, "
+        "keep key visual subject in upper-middle frame leaving bottom margin clear, "
         "rich dark moody atmosphere, realistic textures, strictly no text, no watermark."
     )
 
@@ -512,8 +516,8 @@ def prepare_final_audio(voice_file):
     return "final_audio.m4a"
 
 
-def build_story_video(image_files, scene_durations, audio_file):
-    """YouTube, Facebook & Instagram மூன்றிற்கும் பொருந்தும் 1080x1920 Full HD (60fps) வீடியோ"""
+def build_story_video(image_files, scene_durations, scenes, audio_file):
+    """அமைதியான காட்சிகளுக்கு மெதுவான Zoom மற்றும் திருப்பங்களுக்கு அழுத்தமான Zoom-உடன் 1080x1920 (60fps) வீடியோ"""
     fps = 60
     clip_files = []
 
@@ -521,25 +525,38 @@ def build_story_video(image_files, scene_durations, audio_file):
         clip_name = f"clip_{idx}.mp4"
         frames = max(60, int(scene_dur * fps) + 6)
         fade_out_start = max(0.3, scene_dur - 0.25)
+        pace = scenes[idx].get("pace", "slow_mystery") if idx < len(scenes) else "slow_mystery"
 
-        if idx % 2 == 0:
+        if pace == "intense_twist":
+            # முக்கியத் திருப்பம் / அழுத்தமான காட்சி: சற்று வேகமான Zoom மற்றும் தெளிவான Contrast
             zoom_filter = (
-                f"zoompan=z='min(zoom+0.00025,1.18)':"
-                f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                f"zoompan=z='min(zoom+0.00045,1.24)':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2.3-(ih/zoom/2)':"
                 f"d={frames}:s=1080x1920:fps={fps}"
             )
+            eq_filter = "eq=contrast=1.10:saturation=1.12"
+        elif idx % 2 == 0:
+            # அமைதியான / மர்மமான காட்சி: மெதுவான Zoom In
+            zoom_filter = (
+                f"zoompan=z='min(zoom+0.00022,1.15)':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2.2-(ih/zoom/2)':"
+                f"d={frames}:s=1080x1920:fps={fps}"
+            )
+            eq_filter = "eq=contrast=1.03:saturation=1.05"
         else:
+            # அமைதியான / மர்மமான காட்சி: மெதுவான Zoom Out
             zoom_filter = (
-                f"zoompan=z='if(lte(on,1),1.18,max(1.0,zoom-0.00025))':"
-                f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                f"zoompan=z='if(lte(on,1),1.15,max(1.0,zoom-0.00022))':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2.2-(ih/zoom/2)':"
                 f"d={frames}:s=1080x1920:fps={fps}"
             )
+            eq_filter = "eq=contrast=1.03:saturation=1.05"
 
         vf_chain = (
             f"scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
             f"crop=1620:2880,{zoom_filter},"
             f"unsharp=5:5:0.5:5:5:0.0,"
-            f"eq=contrast=1.04:saturation=1.06,"
+            f"{eq_filter},"
             f"fade=t=in:st=0:d=0.25,fade=t=out:st={fade_out_start:.2f}:d=0.25,"
             f"format=yuv420p"
         )
@@ -594,7 +611,7 @@ def build_story_video(image_files, scene_durations, audio_file):
         subtitle_style = (
             f"FontName=Noto Sans,FontSize={SUBTITLE_FONT_SIZE},"
             "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
-            "BorderStyle=1,Outline=1.5,Shadow=1,Alignment=2,MarginV=55"
+            "BorderStyle=1,Outline=1.2,Shadow=1,Alignment=2,MarginV=45"
         )
         cmd += ["-vf", f"subtitles=english_subs.srt:force_style='{subtitle_style}'"]
 
@@ -840,8 +857,8 @@ if __name__ == "__main__":
     print("4. ஆடியோ தயார் செய்யப்படுகிறது...")
     audio_track = prepare_final_audio(voice_file)
 
-    print("5. 1080x1920 Full HD (60fps) Zoom எஃபெக்ட் மற்றும் சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
-    final_video = build_story_video(images, durations, audio_track)
+    print("5. 1080x1920 Full HD (60fps) மாறுபட்ட Zoom & சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
+    final_video = build_story_video(images, durations, scenes, audio_track)
 
     print("6. YouTube, Facebook Page மற்றும் Instagram Reels-ல் பதிவேற்றப்படுகிறது...")
     upload_to_youtube(final_video, info_data)
