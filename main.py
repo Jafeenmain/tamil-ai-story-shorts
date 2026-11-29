@@ -20,16 +20,16 @@ MAX_VIDEO_SECONDS = 59.0        # Shorts & Reels-க்காக 60 விநா
 SHOW_ENGLISH_SUBTITLES = True   # சப்டைட்டில் வேண்டாம் என்றால் False என மாற்றவும்
 SUBTITLE_FONT_SIZE = 9          # சிறிய அளவு: 8 அல்லது 9 | சற்று பெரியது: 11
 
-# வீடியோ முடிவில் சேரும் தமிழ் சப்ஸ்கிரைப் குரல்
-SUBSCRIBE_OUTRO_TAMIL = "மேலும் பயனுள்ள வீடியோக்களுக்கு இந்த சேனலை சப்ஸ்கிரைப் செய்யவும்."
-SUBSCRIBE_OUTRO_ENGLISH = "Subscribe to this channel for more useful videos."
+# வீடியோ முடிவில் சேரும் இயல்பான தமிழ் சப்ஸ்கிரைப் குரல்
+SUBSCRIBE_OUTRO_TAMIL = "இந்த மாதிரி இன்னும் பல சுவாரசியமான தகவல்களுக்கு, இப்பவே சேனலை சப்ஸ்கிரைப் பண்ணிக்கோங்க."
+SUBSCRIBE_OUTRO_ENGLISH = "Subscribe to this channel for more interesting facts."
 
 # ஒவ்வொரு வீடியோவுக்கும் ஆண்/பெண் குரல் தானாக மாறும்
 TAMIL_VOICES = [
     "ta-IN-ValluvarNeural",     # ஆண் குரல்
     "ta-IN-PallaviNeural",      # பெண் குரல்
 ]
-VOICE_RATE = "-7%"
+VOICE_RATE = "-2%"
 
 HISTORY_FILE = "history.txt"
 MAX_HISTORY_IN_PROMPT = 80
@@ -43,7 +43,7 @@ SLOT_7PM_TOPICS = [
 
 SLOT_10PM_TOPICS = [
     "வரலாறு மற்றும் பண்டைய நாகரிகங்களில் பதிவான விசித்திரமான, சுவாரசியமான ரகசியம்",
-    "உலகில் உள்ள வினோதமான இடங்கள் அல்லது யாராலும் விளக்க முடியாத அரிய நிகழ்வு",
+    "உலகில் உள்ள விசித்திரமான இடங்கள் அல்லது யாராலும் விளக்க முடியாத அரிய நிகழ்வு",
     "பழங்கால கண்டுபிடிப்புகள் அல்லது மர்மமான புராதன இடங்கள் பற்றிய சுவாரசியத் தகவல்",
     "உலக நாடுகளில் உள்ள விசித்திரமான சட்டங்கள், பழக்கவழக்கங்கள் அல்லது அரிய உண்மை",
 ]
@@ -83,7 +83,7 @@ def save_topic_to_history(title):
 
 
 def generate_strange_info(client, num_scenes, past_topics):
-    """Gemini AI மூலம் 55-59 விநாடி தமிழ் விசித்திரத் தகவல், ஆங்கில சப்டைட்டில் மற்றும் படப் ப்ராம்ட்கள்"""
+    """Gemini AI மூலம் இயல்பான பேச்சுத்தமிழில் 55-59 விநாடி ஸ்கிரிப்ட் உருவாக்குதல்"""
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist)
     today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
@@ -109,7 +109,7 @@ def generate_strange_info(client, num_scenes, past_topics):
 
     scene_examples = ",\n        ".join(
         [
-            f'{{"tamil_text": "காட்சி {i + 1} தமிழ் விளக்கம்", '
+            f'{{"tamil_text": "காட்சி {i + 1} இயல்பான பேச்சுத்தமிழ் விளக்கம்", '
             f'"english_subtitle": "Clear English subtitle for scene {i + 1}", '
             f'"image_prompt": "Scene {i + 1} detailed cinematic English visual prompt"}}'
             for i in range(num_scenes)
@@ -138,7 +138,7 @@ def generate_strange_info(client, num_scenes, past_topics):
         1. முதல் காட்சி பார்வையாளர்களை உடனே நிறுத்திப் பார்க்க வைக்கும் விசித்திரமான Hook ஆக இருக்க வேண்டும்.
         2. நடுக் காட்சிகள் அந்த விசித்திரமான நிகழ்வு அல்லது உண்மை எப்படி நடக்கிறது/இருக்கிறது என்பதை எளிமையாகவும் சுவாரசியமாகவும் விளக்க வேண்டும்.
         3. கடைசி காட்சியில் மனதைக் கவரும் அல்லது வியப்பூட்டும் ஒரு முக்கிய உண்மை/முடிவு இருக்க வேண்டும்.
-        4. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில் (மொத்தம் 100 முதல் 118 தமிழ் வார்த்தைகள்) இயல்பாகப் பேசுவது போல் இருக்க வேண்டும். எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
+        4. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில், செய்தி வாசிப்பது போல் இல்லாமல், ஒரு YouTuber நண்பரிடம் சுவாரசியமாகப் பேசுவது போல் இயல்பான பேச்சுத்தமிழில் இருக்க வேண்டும். சரியான இடங்களில் கமா (,) மற்றும் முற்றுப்புள்ளி (.) இட்டு எழுது (அப்போதுதான் குரலில் இயல்பான இடைவெளி வரும்). எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
         5. ஒவ்வொரு காட்சியின் english_subtitle-ம் அந்தத் தமிழ் வசனத்தின் தெளிவான, சுருக்கமான ஆங்கில மொழிபெயர்ப்பாக (14 முதல் 18 ஆங்கில வார்த்தைகள்) இருக்க வேண்டும்.
         6. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
 
@@ -263,7 +263,7 @@ def synth_tts_segment(text, out_file, voice_name):
 def create_voice_and_english_subtitles(scenes):
     """ஆண்/பெண் தமிழ் குரலை மாற்றி உருவாக்கி 60 விநாடிக்குள் பொருத்துதல்"""
     selected_voice = random.choice(TAMIL_VOICES)
-    print(f"  தேர்ந்தெடுக்கப்பட்ட தமிழ் குரல்: {selected_voice}")
+    print(f"  தேர்ந்தெடுக்கப்பட்ட தமிழ் குரல்: {selected_voice} (வேகம்: {VOICE_RATE})")
 
     seg_files = []
     scene_durations = []
@@ -279,7 +279,7 @@ def create_voice_and_english_subtitles(scenes):
         scene_durations.append(seg_dur)
         subtitle_segments.append((seg_dur, english_text))
 
-    # இறுதியில் தமிழ் சப்ஸ்கிரைப் குரலைச் சேர்த்தல்
+    # இறுதியில் இயல்பான தமிழ் சப்ஸ்கிரைப் குரலைச் சேர்த்தல்
     outro_file = "seg_outro.mp3"
     outro_dur = synth_tts_segment(SUBSCRIBE_OUTRO_TAMIL, outro_file, selected_voice)
     seg_files.append(outro_file)
@@ -456,9 +456,10 @@ def generate_google_ai_images(client, prompts):
 
 
 def prepare_final_audio(voice_file):
-    """ரெப்போசிட்டரியில் bgm.mp3 இருந்தால் 12% சத்தத்தில் பின்னணி இசையாகச் சேர்த்தல்"""
+    """குரலுக்கு Podcast-Mic தரம் (EQ) மற்றும் bgm.mp3 இருந்தால் பின்னணி இசை சேர்த்தல்"""
+    voice_eq = "highpass=f=80,equalizer=f=200:t=q:w=1:g=2.5,equalizer=f=3500:t=q:w=1.5:g=2,dynaudnorm"
     if os.path.exists("bgm.mp3"):
-        print("  bgm.mp3 கண்டறியப்பட்டது — பின்னணி இசை சேர்க்கப்படுகிறது...")
+        print("  bgm.mp3 கண்டறியப்பட்டது — Podcast EQ & பின்னணி இசை சேர்க்கப்படுகிறது...")
         subprocess.run(
             [
                 "ffmpeg",
@@ -470,7 +471,7 @@ def prepare_final_audio(voice_file):
                 "-i",
                 "bgm.mp3",
                 "-filter_complex",
-                "[0:a]volume=1.0[v];[1:a]volume=0.12[b];[v][b]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                f"[0:a]{voice_eq},volume=1.0[v];[1:a]volume=0.12[b];[v][b]amix=inputs=2:duration=first:dropout_transition=2[aout]",
                 "-map",
                 "[aout]",
                 "-c:a",
@@ -486,7 +487,29 @@ def prepare_final_audio(voice_file):
             check=True,
         )
         return "final_audio.m4a"
-    return voice_file
+
+    print("  Podcast EQ ஃபில்டர் குரலுக்குச் சேர்க்கப்படுகிறது...")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            voice_file,
+            "-af",
+            voice_eq,
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
+            "final_audio.m4a",
+        ],
+        check=True,
+    )
+    return "final_audio.m4a"
 
 
 def build_story_video(image_files, scene_durations, audio_file):
