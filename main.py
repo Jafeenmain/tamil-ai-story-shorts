@@ -83,7 +83,7 @@ def save_topic_to_history(title):
 
 
 def generate_strange_info(client, num_scenes, past_topics):
-    """Gemini AI மூலம் இயல்பான வேகத்தில் 55-59 விநாடி ஸ்கிரிப்ட், மாறுபட்ட காட்சி வேகம் மற்றும் சுருக்கமான சப்டைட்டில் உருவாக்குதல்"""
+    """Gemini AI மூலம் வலுவான Hook, காட்சிக்கு ஏற்ப மாறுபடும் வேகம்/திருப்பம் மற்றும் சுருக்கமான சப்டைட்டில் உருவாக்குதல்"""
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist)
     today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
@@ -96,15 +96,14 @@ def generate_strange_info(client, num_scenes, past_topics):
         topic = random.choice(SLOT_10PM_TOPICS)
         slot_label = "இரவு 10 மணிப் பதிவு (10 PM Edition)"
 
-    words_per_scene = "16 முதல் 20"
+    words_per_scene = "20 முதல் 24"
 
     history_rule = ""
     if past_topics:
         joined_topics = "\n".join(f"- {t}" for t in past_topics)
         history_rule = (
             "\nமுக்கிய விதி (மீண்டும் வரக்கூடாது): கீழே உள்ள தலைப்புகள் ஏற்கனவே வீடியோவாகப் போடப்பட்டுவிட்டன. "
-            "இவற்றையோ, வேறு வார்த்தைகளில் எழுதப்பட்ட இவற்றின் அதே மையப் பொருள்/நிகழ்வையோ கண்டிப்பாகத் தவிர்த்து, "
-            "முற்றிலும் புதிய தகவலை மட்டும் எழுது:\n"
+            "இவற்றையோ அல்லது இவற்றைப் போன்ற தகவல்களையோ கண்டிப்பாகத் தவிர்த்து, முற்றிலும் புதிய தகவலை மட்டும் எழுது:\n"
             f"{joined_topics}\n"
         )
 
@@ -113,7 +112,6 @@ def generate_strange_info(client, num_scenes, past_topics):
             f'{{"tamil_text": "காட்சி {i + 1} இயல்பான பேச்சுத்தமிழ் விளக்கம்", '
             f'"english_subtitle": "Short punchy subtitle for scene {i + 1}", '
             f'"pace": "slow_mystery", '
-            f'"pan": "center", '
             f'"image_prompt": "Scene {i + 1} detailed cinematic English visual prompt"}}'
             for i in range(num_scenes)
         ]
@@ -128,24 +126,23 @@ def generate_strange_info(client, num_scenes, past_topics):
             extra_rule = (
                 "\nமுக்கிய எச்சரிக்கை: முந்தைய விளக்கம் மிகவும் சிறியதாக இருந்தது. "
                 f"இந்த முறை ஒவ்வொரு காட்சியிலும் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகள் "
-                "இருக்கும்படி (மொத்தம் 85 முதல் 100 தமிழ் வார்த்தைகள்) எழுது."
+                "இருக்கும்படி (மொத்தம் 105 முதல் 120 தமிழ் வார்த்தைகள்) விரிவாக எழுது."
             )
 
         prompt = f"""
         இன்றைய நேரம்: {today_str} ({slot_label})
         தகவல் வகை: {topic}
         {history_rule}
-        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 54 முதல் 58 விநாடிகள் ஓடும் அளவுக்கு — குரல் வேகத்தை மாற்றத் தேவையில்லாத அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
+        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
 
         விதிகள்:
         1. முதல் காட்சி (Scene 1 - முதல் 2–3 விநாடி Hook): "இன்று நாம்...", "வாங்க பார்க்கலாம்..." போன்ற சாதாரண முன்னுரைகளைத் தவிர்த்து, உடனே யோசிக்க வைக்கும் முரண்பாடு (Paradox), அதிர்ச்சி தரும் எண், அல்லது கவனத்தை இழுக்கும் கேள்வியுடன் நேரடியாகத் தொடங்க வேண்டும். முதல் காட்சியின் படமும் (image_prompt) கண்களை உடனே இழுக்கும் உயர்-முரண்பாடு (high-contrast visual) கொண்டதாக இருக்க வேண்டும்.
         2. நடுக் காட்சிகள் (Scenes 2–4): அந்த விசித்திரமான உண்மை எப்படி நடக்கிறது என்பதை எளிமையாகவும் சுவாரசியமாகவும் விளக்க வேண்டும். முக்கியமான திருப்பம் (twist/reveal) வரும் காட்சிகளில் சற்று அழுத்தமான, நெருக்கமான காட்சிகள் அமைய வேண்டும்.
         3. கடைசி காட்சி (Scene 5): மனதைக் கவரும் அல்லது வியப்பூட்டும் ஒரு முக்கிய உண்மை/முடிவு இருக்க வேண்டும்.
-        4. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில் (மொத்தம் 82 முதல் 98 தமிழ் வார்த்தைகள்), செய்தி வாசிப்பது போல் இல்லாமல், ஒரு YouTuber நண்பரிடம் சுவாரசியமாகப் பேசுவது போல் இயல்பான பேச்சுத்தமிழில் இருக்க வேண்டும். சரியான இடங்களில் கமா (,) மற்றும் முற்றுப்புள்ளி (.) இட்டு எழுது. எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
+        4. ஒவ்வொரு காட்சியின் tamil_text-ம் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகளில், செய்தி வாசிப்பது போல் இல்லாமல், ஒரு YouTuber நண்பரிடம் சுவாரசியமாகப் பேசுவது போல் இயல்பான பேச்சுத்தமிழில் இருக்க வேண்டும். சரியான இடங்களில் கமா (,) மற்றும் முற்றுப்புள்ளி (.) இட்டு எழுது. எமோஜி, ஸ்டார் (*), ஹேஷ்டேக் (#), அடைப்புக்குறி எதுவும் வேண்டாம்.
         5. ஒவ்வொரு காட்சியின் english_subtitle-ம் கீழே சிறியதாக வரும்; முக்கியக் காட்சிப் பொருட்களை மறைக்காதவாறு மிகச் சுருக்கமாகவும் தெளிவாகவும் (8 முதல் 11 ஆங்கில வார்த்தைகளுக்குள்) இருக்க வேண்டும்.
         6. ஒவ்வொரு காட்சிக்கும் "pace" மதிப்பை "slow_mystery" (அமைதியான/மர்மமான காட்சி) அல்லது "intense_twist" (முக்கியத் திருப்பம்/அழுத்தமான காட்சி) என இரண்டில் ஒன்றைத் தேர்ந்தெடு.
-        7. ஒவ்வொரு காட்சிக்கும் "pan" மதிப்பை "center", "left_to_right", "right_to_left", அல்லது "top_to_bottom" என மாற்றித் தேர்ந்தெடு.
-        8. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
+        7. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
 
         கீழே உள்ள சரியான JSON வடிவத்தில் மட்டும் பதில் கொடு:
         {{
@@ -191,11 +188,11 @@ def generate_strange_info(client, num_scenes, past_topics):
         total_words = sum(len(s.get("tamil_text", "").split()) for s in scenes)
         info_data = parsed
 
-        if len(scenes) >= num_scenes and total_words >= 75:
+        if len(scenes) >= num_scenes and total_words >= 85:
             print(f"  மொத்த தமிழ் வார்த்தைகள்: {total_words}")
             break
 
-        print(f"  ஸ்கிரிப்ட் சற்று சிறியது ({total_words} வார்த்தைகள்) — 58 விநாடிக்கு ஏற்றபடி விரிவாக்கப்படுகிறது...")
+        print(f"  ஸ்கிரிப்ட் சற்று சிறியது ({total_words} வார்த்தைகள்) — 60 விநாடிக்கு ஏற்றபடி விரிவாக்கப்படுகிறது...")
 
     return info_data
 
@@ -267,7 +264,7 @@ def synth_tts_segment(text, out_file, voice_name):
 
 
 def create_voice_and_english_subtitles(scenes):
-    """ஆண்/பெண் தமிழ் குரலை மாற்றி உருவாக்கி இயல்பான வேகத்தில் 60 விநாடிக்குள் பொருத்துதல்"""
+    """ஆண்/பெண் தமிழ் குரலை மாற்றி உருவாக்கி 60 விநாடிக்குள் பொருத்துதல்"""
     selected_voice = random.choice(TAMIL_VOICES)
     print(f"  தேர்ந்தெடுக்கப்பட்ட தமிழ் குரல்: {selected_voice} (வேகம்: {VOICE_RATE})")
 
@@ -347,7 +344,6 @@ def create_voice_and_english_subtitles(scenes):
         scene_durations = [d / speed for d in scene_durations]
         subtitle_segments = [(d / speed, txt) for d, txt in subtitle_segments]
     else:
-        print(f"  ஆடியோ இயல்பான நீளத்தில் ({raw_total:.1f}s) உள்ளது — atempo மாற்றம் தேவையில்லை.")
         os.replace("voice_raw.m4a", "voice.m4a")
 
     srt_entries = []
@@ -386,7 +382,7 @@ def create_voice_and_english_subtitles(scenes):
 
 
 def generate_google_ai_images(client, prompts):
-    """Google Gemini பட மாடல்கள் மூலம் 9:16 இயல்பு உயர் தரப் படங்களை உருவாக்குதல்"""
+    """Google Gemini Nano Banana 2.1 மூலம் 9:16 1K படங்களை உருவாக்குதல்"""
     image_files = []
     style_suffix = (
         " Vertical 9:16 portrait composition, cinematic photorealistic film still, "
@@ -413,6 +409,7 @@ def generate_google_ai_images(client, prompts):
                             response_modalities=["IMAGE"],
                             image_config=types.ImageConfig(
                                 aspect_ratio="9:16",
+                                image_size="1K",
                             ),
                         ),
                     )
@@ -520,38 +517,21 @@ def prepare_final_audio(voice_file):
 
 
 def build_story_video(image_files, scene_durations, scenes, audio_file):
-    """அமைதியான காட்சிகளுக்கு மெதுவான Zoom/Pan மற்றும் திருப்பங்களுக்கு அழுத்தமான Zoom-உடன் 1080x1920 (60fps) வீடியோ"""
+    """அமைதியான காட்சிகளுக்கு மெதுவான Zoom மற்றும் திருப்பங்களுக்கு அழுத்தமான Zoom-உடன் 1080x1920 (60fps) வீடியோ"""
     fps = 60
     clip_files = []
-    fallback_pans = ["left_to_right", "right_to_left", "top_to_bottom", "center"]
 
     for idx, (img_path, scene_dur) in enumerate(zip(image_files, scene_durations)):
         clip_name = f"clip_{idx}.mp4"
-        frames = max(60, int(round(scene_dur * fps)) + 6)
-        denom = max(1, frames - 1)
+        frames = max(60, int(scene_dur * fps) + 6)
         fade_out_start = max(0.3, scene_dur - 0.25)
-        scene_meta = scenes[idx] if idx < len(scenes) else {}
-        pace = scene_meta.get("pace", "slow_mystery")
-        pan = scene_meta.get("pan", fallback_pans[idx % len(fallback_pans)])
-
-        if pan == "left_to_right":
-            x_expr = f"(iw-iw/zoom)*on/{denom}"
-            y_expr = "ih/2.2-(ih/zoom/2)"
-        elif pan == "right_to_left":
-            x_expr = f"(iw-iw/zoom)*(1-on/{denom})"
-            y_expr = "ih/2.2-(ih/zoom/2)"
-        elif pan == "top_to_bottom":
-            x_expr = "iw/2-(iw/zoom/2)"
-            y_expr = f"(ih-ih/zoom)*0.75*on/{denom}"
-        else:
-            x_expr = "iw/2-(iw/zoom/2)"
-            y_expr = "ih/2.2-(ih/zoom/2)"
+        pace = scenes[idx].get("pace", "slow_mystery") if idx < len(scenes) else "slow_mystery"
 
         if pace == "intense_twist":
             # முக்கியத் திருப்பம் / அழுத்தமான காட்சி: சற்று வேகமான Zoom மற்றும் தெளிவான Contrast
             zoom_filter = (
                 f"zoompan=z='min(zoom+0.00045,1.24)':"
-                f"x='{x_expr}':y='{y_expr}':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2.3-(ih/zoom/2)':"
                 f"d={frames}:s=1080x1920:fps={fps}"
             )
             eq_filter = "eq=contrast=1.10:saturation=1.12"
@@ -559,7 +539,7 @@ def build_story_video(image_files, scene_durations, scenes, audio_file):
             # அமைதியான / மர்மமான காட்சி: மெதுவான Zoom In
             zoom_filter = (
                 f"zoompan=z='min(zoom+0.00022,1.15)':"
-                f"x='{x_expr}':y='{y_expr}':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2.2-(ih/zoom/2)':"
                 f"d={frames}:s=1080x1920:fps={fps}"
             )
             eq_filter = "eq=contrast=1.03:saturation=1.05"
@@ -567,7 +547,7 @@ def build_story_video(image_files, scene_durations, scenes, audio_file):
             # அமைதியான / மர்மமான காட்சி: மெதுவான Zoom Out
             zoom_filter = (
                 f"zoompan=z='if(lte(on,1),1.15,max(1.0,zoom-0.00022))':"
-                f"x='{x_expr}':y='{y_expr}':"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2.2-(ih/zoom/2)':"
                 f"d={frames}:s=1080x1920:fps={fps}"
             )
             eq_filter = "eq=contrast=1.03:saturation=1.05"
@@ -844,19 +824,16 @@ def upload_to_instagram_reels(video_path, data):
         print(f"  [Instagram] விதிவிலக்கு பிழை (YouTube பாதிக்கப்படவில்லை): {exc}")
     finally:
         if release_id:
-            try:
-                requests.delete(
-                    f"{GITHUB_API_BASE}/repos/{gh_repo}/releases/{release_id}",
-                    headers=gh_headers,
-                    timeout=30,
-                )
-                requests.delete(
-                    f"{GITHUB_API_BASE}/repos/{gh_repo}/git/refs/tags/{tag_name}",
-                    headers=gh_headers,
-                    timeout=30,
-                )
-            except Exception as cleanup_exc:
-                print(f"  [Instagram] தற்காலிக Release சுத்தப்படுத்துவதில் சிறிய பிழை: {cleanup_exc}")
+            requests.delete(
+                f"{GITHUB_API_BASE}/repos/{gh_repo}/releases/{release_id}",
+                headers=gh_headers,
+                timeout=30,
+            )
+            requests.delete(
+                f"{GITHUB_API_BASE}/repos/{gh_repo}/git/refs/tags/{tag_name}",
+                headers=gh_headers,
+                timeout=30,
+            )
 
 
 if __name__ == "__main__":
@@ -880,7 +857,7 @@ if __name__ == "__main__":
     print("4. ஆடியோ தயார் செய்யப்படுகிறது...")
     audio_track = prepare_final_audio(voice_file)
 
-    print("5. 1080x1920 Full HD (60fps) மாறுபட்ட Zoom/Pan & சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
+    print("5. 1080x1920 Full HD (60fps) மாறுபட்ட Zoom & சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
     final_video = build_story_video(images, durations, scenes, audio_track)
 
     print("6. YouTube, Facebook Page மற்றும் Instagram Reels-ல் பதிவேற்றப்படுகிறது...")
