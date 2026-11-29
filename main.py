@@ -1,6 +1,7 @@
 import json
 import os
 import random
+import re
 import subprocess
 import time
 from datetime import datetime, timezone, timedelta
@@ -32,20 +33,32 @@ TAMIL_VOICES = [
 VOICE_RATE = "-2%"
 
 HISTORY_FILE = "history.txt"
-MAX_HISTORY_IN_PROMPT = 80
+MAX_HISTORY_IN_PROMPT = 120
 
 SLOT_7PM_TOPICS = [
-    "இயற்கை மற்றும் விலங்குகளின் விசித்திரமான, யாரும் எளிதில் நம்பாத நடத்தை அல்லது நிகழ்வு",
-    "அறிவியல் மற்றும் விண்வெளியில் நடந்த வினோதமான, வியப்பூட்டும் உண்மைத் தகவல்",
-    "மனித உடல் அல்லது மூளை பற்றிய விசித்திரமான, அதிர்ச்சியூட்டும் உண்மை",
-    "கடலுக்கு அடியில் உள்ள விசித்திரமான உயிரினங்கள் அல்லது அரிய இயற்கை அதிசயம்",
+    "ஆழ்கடல் உயிரினங்களின் விசித்திரமான உயிர்வாழும் தந்திரம்",
+    "பூச்சிகள் அல்லது சிலந்திகளின் யாரும் அறியாத வினோதமான நடத்தை",
+    "பாலைவனம் அல்லது துருவப் பகுதி விலங்குகளின் அரிய இயற்கை அதிசயம்",
+    "தாவரங்கள் மற்றும் காடுகளில் நடக்கும் நம்ப முடியாத அறிவியல் நிகழ்வு",
+    "விண்வெளி, நட்சத்திரங்கள் அல்லது பிற கோள்களில் நடக்கும் அரிய நிகழ்வு",
+    "மனித மூளை, தூக்கம் அல்லது நினைவாற்றல் பற்றிய விசித்திரமான உண்மை",
+    "மனித உடலில் உள்ள யாரும் கவனிக்காத அரிய உயிரியல் ரகசியம்",
+    "வானிலை, மின்னல், எரிமலை அல்லது பூமியின் வினோதமான இயற்கை நிகழ்வு",
+    "பறவைகளின் அசாதாரணமான இடப்பெயர்வு அல்லது வேட்டைத் திறன்",
+    "அறிவியல் ஆய்வகங்களில் தற்செயலாகக் கண்டுபிடிக்கப்பட்ட வினோத உண்மை",
 ]
 
 SLOT_10PM_TOPICS = [
-    "வரலாறு மற்றும் பண்டைய நாகரிகங்களில் பதிவான விசித்திரமான, சுவாரசியமான ரகசியம்",
-    "உலகில் உள்ள விசித்திரமான இடங்கள் அல்லது யாராலும் விளக்க முடியாத அரிய நிகழ்வு",
-    "பழங்கால கண்டுபிடிப்புகள் அல்லது மர்மமான புராதன இடங்கள் பற்றிய சுவாரசியத் தகவல்",
-    "உலக நாடுகளில் உள்ள விசித்திரமான சட்டங்கள், பழக்கவழக்கங்கள் அல்லது அரிய உண்மை",
+    "பண்டைய எகிப்து, ரோம் அல்லது கிரேக்க நாகரிகங்களின் விசித்திரமான ரகசியம்",
+    "இந்தியா மற்றும் ஆசியாவின் பழங்காலக் கட்டிடக்கலை அல்லது வரலாற்று அதிசயம்",
+    "உலகில் உள்ள யாராலும் முழுமையாக விளக்க முடியாத மர்மமான இடங்கள் அல்லது தீவுகள்",
+    "பழங்கால மருத்துவம் அல்லது வினோதமான வரலாற்றுப் பழக்கவழக்கங்கள்",
+    "உலக நாடுகளில் இன்றும் இருக்கும் விசித்திரமான சட்டங்கள் அல்லது விதிமுறைகள்",
+    "கடலில் மூழ்கிய நகரங்கள் அல்லது பழங்காலக் கப்பல் மர்மங்கள்",
+    "வரலாற்றில் நடந்த நம்ப முடியாத தற்செயல் நிகழ்வு அல்லது வினோதப் போர்",
+    "பழங்காலக் கண்டுபிடிப்புகள் மற்றும் இன்றும் செயல்படும் புராதனத் தொழில்நுட்பம்",
+    "உலகின் விசித்திரமான கிராமங்கள் அல்லது தனித்துவமான பழங்குடி மரபுகள்",
+    "புகழ்பெற்ற ஓவியங்கள், புத்தகங்கள் அல்லது நினைவுச்சின்னங்களில் மறைந்திருக்கும் ரகசியம்",
 ]
 
 # Google AI பட மாடல்கள் (முதலில் Nano Banana 2.1, பிஸியாக இருந்தால் 3.1 Flash Lite Image)
@@ -64,7 +77,7 @@ def get_genai_client():
 
 
 def load_past_topics():
-    """history.txt கோப்பில் உள்ள பழைய தலைப்புகளைப் படித்தல்"""
+    """history.txt கோப்பில் உள்ள பழைய தலைப்புகள் மற்றும் ஆங்கில மையப் பொருட்களைப் படித்தல்"""
     if not os.path.exists(HISTORY_FILE):
         return []
     with open(HISTORY_FILE, "r", encoding="utf-8") as f:
@@ -72,28 +85,54 @@ def load_past_topics():
     return lines[-MAX_HISTORY_IN_PROMPT:]
 
 
-def save_topic_to_history(title):
-    """புதிய தலைப்பை history.txt கோப்பில் சேமித்தல்"""
+def normalize_words(text):
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def is_duplicate_topic(core_topic_en, title, past_topics):
+    """புதிய தகவல் ஏற்கனவே history.txt-ல் உள்ள மையப் பொருளுடன் ஒத்துப்போகிறதா எனச் சரிபார்த்தல்"""
+    clean_core = core_topic_en.strip().lower()
+    clean_title = title.replace("#Shorts", "").strip().lower()
+    new_words = normalize_words(clean_core)
+
+    for entry in past_topics:
+        entry_lower = entry.lower()
+        if clean_title and clean_title in entry_lower:
+            return True
+        if clean_core and clean_core in entry_lower:
+            return True
+        past_core = entry.split("|")[0].strip().lower()
+        past_words = normalize_words(past_core)
+        if new_words and past_words:
+            overlap = len(new_words & past_words) / max(1, min(len(new_words), len(past_words)))
+            if overlap >= 0.6:
+                return True
+    return False
+
+
+def save_topic_to_history(title, core_topic_en=""):
+    """புதிய ஆங்கில மையப் பொருள் + தமிழ் தலைப்பை history.txt கோப்பில் சேமித்தல்"""
     clean_title = title.replace("#Shorts", "").strip()
+    clean_core = core_topic_en.strip()
     if not clean_title:
         return
+    entry = f"{clean_core} | {clean_title}" if clean_core else clean_title
     with open(HISTORY_FILE, "a", encoding="utf-8") as f:
-        f.write(f"{clean_title}\n")
-    print(f"  [History] '{clean_title}' தலைப்பு {HISTORY_FILE}-ல் சேமிக்கப்பட்டது.")
+        f.write(f"{entry}\n")
+    print(f"  [History] '{entry}' {HISTORY_FILE}-ல் சேமிக்கப்பட்டது.")
 
 
 def generate_strange_info(client, num_scenes, past_topics):
-    """Gemini AI மூலம் வலுவான Hook, காட்சிக்கு ஏற்ப மாறுபடும் வேகம்/திருப்பம் மற்றும் சுருக்கமான சப்டைட்டில் உருவாக்குதல்"""
+    """Gemini AI மூலம் முற்றிலும் புதிய 55-59 விநாடி தமிழ் விசித்திரத் தகவல் உருவாக்குதல்"""
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist)
     today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
 
-    # 7 PM மற்றும் 10 PM நேரங்களுக்கு வெவ்வேறு தலைப்புப் பிரிவுகள்
     if now_ist.hour < 21:
-        topic = random.choice(SLOT_7PM_TOPICS)
+        topic_pool = SLOT_7PM_TOPICS
         slot_label = "இரவு 7 மணிப் பதிவு (7 PM Edition)"
     else:
-        topic = random.choice(SLOT_10PM_TOPICS)
+        topic_pool = SLOT_10PM_TOPICS
         slot_label = "இரவு 10 மணிப் பதிவு (10 PM Edition)"
 
     words_per_scene = "20 முதல் 24"
@@ -102,8 +141,9 @@ def generate_strange_info(client, num_scenes, past_topics):
     if past_topics:
         joined_topics = "\n".join(f"- {t}" for t in past_topics)
         history_rule = (
-            "\nமுக்கிய விதி (மீண்டும் வரக்கூடாது): கீழே உள்ள தலைப்புகள் ஏற்கனவே வீடியோவாகப் போடப்பட்டுவிட்டன. "
-            "இவற்றையோ அல்லது இவற்றைப் போன்ற தகவல்களையோ கண்டிப்பாகத் தவிர்த்து, முற்றிலும் புதிய தகவலை மட்டும் எழுது:\n"
+            "\nமுக்கிய விதி (கண்டிப்பாக மீண்டும் வரக்கூடாது): கீழே உள்ள தலைப்புகள் மற்றும் மையப் பொருட்கள் "
+            "ஏற்கனவே வீடியோவாகப் போடப்பட்டுவிட்டன. இவற்றையோ, வேறு வார்த்தைகளில் எழுதப்பட்ட இவற்றின் "
+            "அதே உயிரினம்/இடம்/நிகழ்வையோ 100% தவிர்த்து, முற்றிலும் அரிதான புதிய தகவலை மட்டும் எழுது:\n"
             f"{joined_topics}\n"
         )
 
@@ -119,21 +159,23 @@ def generate_strange_info(client, num_scenes, past_topics):
 
     models_to_try = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite"]
     info_data = None
+    rejected_cores = []
 
-    for length_try in range(2):
-        extra_rule = ""
-        if length_try == 1:
-            extra_rule = (
-                "\nமுக்கிய எச்சரிக்கை: முந்தைய விளக்கம் மிகவும் சிறியதாக இருந்தது. "
-                f"இந்த முறை ஒவ்வொரு காட்சியிலும் கட்டாயம் {words_per_scene} தமிழ் வார்த்தைகள் "
-                "இருக்கும்படி (மொத்தம் 105 முதல் 120 தமிழ் வார்த்தைகள்) விரிவாக எழுது."
+    for unique_try in range(3):
+        topic = random.choice(topic_pool)
+        extra_reject_rule = ""
+        if rejected_cores:
+            extra_reject_rule = (
+                "\nகூடுதல் எச்சரிக்கை: முந்தைய முயற்சியில் வந்த "
+                f"{', '.join(rejected_cores)} ஆகியவை ஏற்கனவே பயன்படுத்தப்பட்டவை. "
+                "இவற்றை முழுமையாகத் தவிர்த்து முற்றிலும் வேறுபட்ட அரிதான தகவலைத் தேர்ந்தெடு."
             )
 
         prompt = f"""
         இன்றைய நேரம்: {today_str} ({slot_label})
         தகவல் வகை: {topic}
-        {history_rule}
-        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
+        {history_rule}{extra_reject_rule}
+        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு அரிதான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.
 
         விதிகள்:
         1. முதல் காட்சி (Scene 1 - முதல் 2–3 விநாடி Hook): "இன்று நாம்...", "வாங்க பார்க்கலாம்..." போன்ற சாதாரண முன்னுரைகளைத் தவிர்த்து, உடனே யோசிக்க வைக்கும் முரண்பாடு (Paradox), அதிர்ச்சி தரும் எண், அல்லது கவனத்தை இழுக்கும் கேள்வியுடன் நேரடியாகத் தொடங்க வேண்டும். முதல் காட்சியின் படமும் (image_prompt) கண்களை உடனே இழுக்கும் உயர்-முரண்பாடு (high-contrast visual) கொண்டதாக இருக்க வேண்டும்.
@@ -143,9 +185,11 @@ def generate_strange_info(client, num_scenes, past_topics):
         5. ஒவ்வொரு காட்சியின் english_subtitle-ம் கீழே சிறியதாக வரும்; முக்கியக் காட்சிப் பொருட்களை மறைக்காதவாறு மிகச் சுருக்கமாகவும் தெளிவாகவும் (8 முதல் 11 ஆங்கில வார்த்தைகளுக்குள்) இருக்க வேண்டும்.
         6. ஒவ்வொரு காட்சிக்கும் "pace" மதிப்பை "slow_mystery" (அமைதியான/மர்மமான காட்சி) அல்லது "intense_twist" (முக்கியத் திருப்பம்/அழுத்தமான காட்சி) என இரண்டில் ஒன்றைத் தேர்ந்தெடு.
         7. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
+        8. "core_topic_en" என்பதில் இந்தத் தகவலின் மையப் பொருளை 2 முதல் 4 ஆங்கில வார்த்தைகளில் தெளிவாக எழுது (உதாரணம்: "Pistol Shrimp shockwave" அல்லது "Antikythera Mechanism").
 
         கீழே உள்ள சரியான JSON வடிவத்தில் மட்டும் பதில் கொடு:
         {{
+          "core_topic_en": "2-4 word English core subject",
           "title": "விசித்திரமான தகவலைக் கூறும் கவர்ச்சியான தமிழ் தலைப்பு (75 எழுத்துகளுக்குள், கடைசியில் #Shorts சேர்க்கவும்)",
           "description": "இந்த விசித்திரமான தகவலின் 2 வரி தமிழ் சுருக்கம் மற்றும் #Shorts #StrangeFacts #TamilFacts #UnknownFacts #TamilShorts ஹேஷ்டேக்குகள்",
           "tags": ["Strange Facts Tamil", "Unknown Facts Tamil", "Tamil Facts", "Science Facts Tamil", "Shorts"],
@@ -161,11 +205,14 @@ def generate_strange_info(client, num_scenes, past_topics):
         for attempt in range(3):
             for model_name in models_to_try:
                 try:
-                    print(f"  {model_name} மூலம் விசித்திரத் தகவல் எழுதப்படுகிறது (சுற்று {attempt + 1})...")
+                    print(f"  {model_name} மூலம் புதிய தகவல் எழுதப்படுகிறது (முயற்சி {unique_try + 1}.{attempt + 1})...")
                     response = client.models.generate_content(
                         model=model_name,
                         contents=prompt,
-                        config=types.GenerateContentConfig(response_mime_type="application/json"),
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            temperature=1.0,
+                        ),
                     )
                     break
                 except Exception as exc:
@@ -184,15 +231,22 @@ def generate_strange_info(client, num_scenes, past_topics):
             raw_text = raw_text.strip("`").replace("json\n", "", 1).strip()
 
         parsed = json.loads(raw_text)
+        core_en = parsed.get("core_topic_en", "").strip()
+        title = parsed.get("title", "").strip()
         scenes = parsed.get("scenes", [])[:num_scenes]
         total_words = sum(len(s.get("tamil_text", "").split()) for s in scenes)
         info_data = parsed
 
-        if len(scenes) >= num_scenes and total_words >= 85:
-            print(f"  மொத்த தமிழ் வார்த்தைகள்: {total_words}")
+        if is_duplicate_topic(core_en, title, past_topics):
+            print(f"  [Duplicate] '{core_en}' ஏற்கனவே உள்ளது — வேறு புதிய தகவல் கேட்கப்படுகிறது...")
+            rejected_cores.append(core_en or title)
+            continue
+
+        if len(scenes) >= num_scenes and total_words >= 80:
+            print(f"  புதிய மையப் பொருள்: {core_en} | மொத்த தமிழ் வார்த்தைகள்: {total_words}")
             break
 
-        print(f"  ஸ்கிரிப்ட் சற்று சிறியது ({total_words} வார்த்தைகள்) — 60 விநாடிக்கு ஏற்றபடி விரிவாக்கப்படுகிறது...")
+        print(f"  ஸ்கிரிப்ட் சற்று சிறியது ({total_words} வார்த்தைகள்) — மீண்டும் உருவாக்கப்படுகிறது...")
 
     return info_data
 
@@ -869,4 +923,4 @@ if __name__ == "__main__":
     upload_to_facebook_page(final_video, info_data)
     upload_to_instagram_reels(final_video, info_data)
 
-    save_topic_to_history(info_data["title"])
+    save_topic_to_history(info_data["title"], info_data.get("core_topic_en", ""))
