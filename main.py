@@ -4,6 +4,7 @@ import random
 import subprocess
 import time
 from datetime import datetime, timezone, timedelta
+import requests
 from google import genai
 from google.genai import types
 from google.oauth2.credentials import Credentials
@@ -11,11 +12,11 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 # ==========================================================
-# செட்டிங்ஸ் — ₹1,100 மாதாந்திர பட்ஜெட் & தினமும் 2 வீடியோக்கள்
+# செட்டிங்ஸ் — ₹1,100 மாதாந்திர பட்ஜெட் & 1080x1920 Full HD (60fps)
 # ==========================================================
 # 5 காட்சிகள் × 2 வீடியோ/நாள் = மாதம் 300 படங்கள் (~₹938–₹985, ₹1,100 பட்ஜெட்டுக்குள்)
 NUM_SCENES = 5
-MAX_VIDEO_SECONDS = 59.0        # Shorts-க்காக 60 விநாடிக்குள் துல்லியமாக இருக்க
+MAX_VIDEO_SECONDS = 59.0        # Shorts & Reels-க்காக 60 விநாடிக்குள் துல்லியமாக இருக்க
 
 SHOW_ENGLISH_SUBTITLES = True   # சப்டைட்டில் வேண்டாம் என்றால் False என மாற்றவும்
 SUBTITLE_FONT_SIZE = 9          # சிறிய அளவு: 8 அல்லது 9 | சற்று பெரியது: 11
@@ -28,14 +29,14 @@ SUBSCRIBE_OUTRO_ENGLISH = "Subscribe to this channel for more useful videos."
 TAMIL_VOICE = "ta-IN-ValluvarNeural"
 VOICE_RATE = "-7%"
 
-MORNING_TOPICS = [
+SLOT_7PM_TOPICS = [
     "இயற்கை மற்றும் விலங்குகளின் விசித்திரமான, யாரும் எளிதில் நம்பாத நடத்தை அல்லது நிகழ்வு",
     "அறிவியல் மற்றும் விண்வெளியில் நடந்த வினோதமான, வியப்பூட்டும் உண்மைத் தகவல்",
     "மனித உடல் அல்லது மூளை பற்றிய விசித்திரமான, அதிர்ச்சியூட்டும் உண்மை",
     "கடலுக்கு அடியில் உள்ள வினோதமான உயிரினங்கள் அல்லது அரிய இயற்கை அதிசயம்",
 ]
 
-EVENING_TOPICS = [
+SLOT_10PM_TOPICS = [
     "வரலாறு மற்றும் பண்டைய நாகரிகங்களில் பதிவான விசித்திரமான, சுவாரசியமான ரகசியம்",
     "உலகில் உள்ள வினோதமான இடங்கள் அல்லது யாராலும் விளக்க முடியாத அரிய நிகழ்வு",
     "பழங்கால கண்டுபிடிப்புகள் அல்லது மர்மமான புராதன இடங்கள் பற்றிய சுவாரசியத் தகவல்",
@@ -45,10 +46,12 @@ EVENING_TOPICS = [
 # Google AI பட மாடல்கள் (முதலில் Nano Banana 2.1, பிஸியாக இருந்தால் 3.1 Flash Lite Image)
 IMAGE_MODELS = ["gemini-nano-banana-2.1", "gemini-3.1-flash-lite-image"]
 
-# காப்பி-பேஸ்ட் செய்யும்போது URL உடையாமல் இருக்க பாதுகாப்பான இணைப்பு
+# பாதுகாப்பான இணைப்புகள்
 TOKEN_URI = "https" + "://oauth2.googleapis.com/token"
 YOUTUBE_SCOPE = "https" + "://www.googleapis.com/auth/youtube.upload"
 YT_SHORTS_BASE = "https" + "://youtube.com/shorts/"
+GRAPH_API_BASE = "https" + "://graph.facebook.com/v21.0"
+GITHUB_API_BASE = "https" + "://api.github.com"
 
 
 def get_genai_client():
@@ -61,13 +64,13 @@ def generate_strange_info(client, num_scenes):
     now_ist = datetime.now(ist)
     today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
 
-    # காலை மற்றும் இரவு ஓட்டங்களுக்கு வெவ்வேறு தலைப்புப் பிரிவுகள்
-    if now_ist.hour < 15:
-        topic = random.choice(MORNING_TOPICS)
-        slot_label = "காலைப் பதிவு (Morning Edition)"
+    # 7 PM மற்றும் 10 PM நேரங்களுக்கு வெவ்வேறு தலைப்புப் பிரிவுகள்
+    if now_ist.hour < 21:
+        topic = random.choice(SLOT_7PM_TOPICS)
+        slot_label = "இரவு 7 மணிப் பதிவு (7 PM Edition)"
     else:
-        topic = random.choice(EVENING_TOPICS)
-        slot_label = "மாலைப் பதிவு (Evening Edition)"
+        topic = random.choice(SLOT_10PM_TOPICS)
+        slot_label = "இரவு 10 மணிப் பதிவு (10 PM Edition)"
 
     words_per_scene = "20 முதல் 24"
 
@@ -96,7 +99,7 @@ def generate_strange_info(client, num_scenes):
         இன்றைய நேரம்: {today_str} ({slot_label})
         தகவல் வகை: {topic}
 
-        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
+        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
 
         விதிகள்:
         1. முதல் காட்சி பார்வையாளர்களை உடனே நிறுத்திப் பார்க்க வைக்கும் விசித்திரமான Hook ஆக இருக்க வேண்டும்.
@@ -332,7 +335,7 @@ def create_voice_and_english_subtitles(scenes):
 
 
 def generate_google_ai_images(client, prompts):
-    """Google Gemini Nano Banana 2.1 மூலம் உயர் தர 9:16 AI படங்களை உருவாக்குதல்"""
+    """Google Gemini Nano Banana 2.1 மூலம் 9:16 1K படங்களை உருவாக்குதல்"""
     image_files = []
     style_suffix = (
         " Vertical 9:16 portrait composition, cinematic photorealistic film still, "
@@ -358,6 +361,7 @@ def generate_google_ai_images(client, prompts):
                             response_modalities=["IMAGE"],
                             image_config=types.ImageConfig(
                                 aspect_ratio="9:16",
+                                image_size="1K",
                             ),
                         ),
                     )
@@ -438,24 +442,24 @@ def prepare_final_audio(voice_file):
 
 
 def build_story_video(image_files, scene_durations, audio_file):
-    """High-Bitrate HD தரத்தில் Zoom எஃபெக்ட் மற்றும் சிறிய ஆங்கில சப்டைட்டில் சேர்த்தல்"""
-    fps = 30
+    """1080x1920 Full HD (60fps) தரத்தில் Zoom எஃபெக்ட் மற்றும் சப்டைட்டில் சேர்த்தல்"""
+    fps = 60
     clip_files = []
 
     for idx, (img_path, scene_dur) in enumerate(zip(image_files, scene_durations)):
         clip_name = f"clip_{idx}.mp4"
-        frames = max(30, int(scene_dur * fps) + 4)
+        frames = max(60, int(scene_dur * fps) + 6)
         fade_out_start = max(0.3, scene_dur - 0.25)
 
         if idx % 2 == 0:
             zoom_filter = (
-                f"zoompan=z='min(zoom+0.0005,1.18)':"
+                f"zoompan=z='min(zoom+0.00025,1.18)':"
                 f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
                 f"d={frames}:s=1080x1920:fps={fps}"
             )
         else:
             zoom_filter = (
-                f"zoompan=z='if(lte(on,1),1.18,max(1.0,zoom-0.0005))':"
+                f"zoompan=z='if(lte(on,1),1.18,max(1.0,zoom-0.00025))':"
                 f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
                 f"d={frames}:s=1080x1920:fps={fps}"
             )
@@ -463,7 +467,7 @@ def build_story_video(image_files, scene_durations, audio_file):
         vf_chain = (
             f"scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
             f"crop=1620:2880,{zoom_filter},"
-            f"unsharp=5:5:0.45:5:5:0.0,"
+            f"unsharp=5:5:0.5:5:5:0.0,"
             f"eq=contrast=1.04:saturation=1.06,"
             f"fade=t=in:st=0:d=0.25,fade=t=out:st={fade_out_start:.2f}:d=0.25,"
             f"format=yuv420p"
@@ -551,7 +555,7 @@ def build_story_video(image_files, scene_durations, audio_file):
 
 
 def upload_to_youtube(video_path, data):
-    """YouTube Data API v3 மூலம் Shorts வீடியோவைப் பதிவேற்றுதல்"""
+    """1. YouTube Shorts-ல் பதிவேற்றுதல்"""
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"].strip(),
@@ -593,7 +597,143 @@ def upload_to_youtube(video_path, data):
         _, response = request.next_chunk()
 
     video_id = response["id"]
-    print(f"வெற்றிகரமாக அப்லோட் ஆனது! {YT_SHORTS_BASE}{video_id}")
+    print(f"  [YouTube] வெற்றிகரமாக அப்லோட் ஆனது! {YT_SHORTS_BASE}{video_id}")
+
+
+def upload_to_facebook_page(video_path, data):
+    """2. Facebook Page-ல் நேரடியாக வீடியோ பதிவேற்றுதல்"""
+    fb_page_id = os.environ.get("FB_PAGE_ID", "").strip()
+    fb_token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
+
+    if not fb_page_id or not fb_token:
+        print("  [Facebook] FB_PAGE_ID அல்லது FB_PAGE_ACCESS_TOKEN இல்லை — தவிர்க்கப்படுகிறது.")
+        return
+
+    caption = f"{data['title'].replace('#Shorts', '').strip()}\n\n{data['description'].replace('#Shorts', '#Reels')}"
+
+    try:
+        with open(video_path, "rb") as vf:
+            resp = requests.post(
+                f"{GRAPH_API_BASE}/{fb_page_id}/videos",
+                data={
+                    "access_token": fb_token,
+                    "title": data["title"].replace("#Shorts", "").strip()[:95],
+                    "description": caption,
+                },
+                files={"source": ("short.mp4", vf, "video/mp4")},
+                timeout=180,
+            )
+        result = resp.json()
+        if "id" in result:
+            print(f"  [Facebook] Page-ல் வெற்றிகரமாக அப்லோட் ஆனது! Video ID: {result['id']}")
+        else:
+            print(f"  [Facebook] அப்லோட் பிழை: {result}")
+    except Exception as exc:
+        print(f"  [Facebook] விதிவிலக்கு பிழை (YouTube பாதிக்கப்படவில்லை): {exc}")
+
+
+def upload_to_instagram_reels(video_path, data):
+    """3. தற்காலிக GitHub Release URL வழியாக Instagram Reels-ல் பதிவேற்றுதல்"""
+    ig_user_id = os.environ.get("IG_USER_ID", "").strip()
+    ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    gh_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+
+    if not ig_user_id or not ig_token:
+        print("  [Instagram] IG_USER_ID அல்லது IG_ACCESS_TOKEN இல்லை — தவிர்க்கப்படுகிறது.")
+        return
+
+    if not gh_token or not gh_repo:
+        print("  [Instagram] தற்காலிக URL உருவாக்க GITHUB_TOKEN / GITHUB_REPOSITORY தேவை.")
+        return
+
+    gh_headers = {
+        "Authorization": f"Bearer {gh_token}",
+        "Accept": "application/vnd.github+json",
+    }
+    tag_name = f"temp-ig-{int(time.time())}"
+    release_id = None
+
+    try:
+        rel_resp = requests.post(
+            f"{GITHUB_API_BASE}/repos/{gh_repo}/releases",
+            headers=gh_headers,
+            json={"tag_name": tag_name, "name": tag_name, "prerelease": True},
+            timeout=30,
+        )
+        rel_data = rel_resp.json()
+        release_id = rel_data.get("id")
+        upload_url = rel_data["upload_url"].split("{")[0]
+
+        with open(video_path, "rb") as vf:
+            asset_resp = requests.post(
+                f"{upload_url}?name=reel_video.mp4",
+                headers={
+                    "Authorization": f"Bearer {gh_token}",
+                    "Content-Type": "video/mp4",
+                },
+                data=vf.read(),
+                timeout=120,
+            )
+        public_video_url = asset_resp.json()["browser_download_url"]
+
+        caption = f"{data['title'].replace('#Shorts', '').strip()}\n\n{data['description'].replace('#Shorts', '#Reels #InstagramReels')}"
+        container_resp = requests.post(
+            f"{GRAPH_API_BASE}/{ig_user_id}/media",
+            data={
+                "media_type": "REELS",
+                "video_url": public_video_url,
+                "caption": caption,
+                "share_to_feed": "true",
+                "access_token": ig_token,
+            },
+            timeout=60,
+        ).json()
+
+        creation_id = container_resp.get("id")
+        if not creation_id:
+            print(f"  [Instagram] Container உருவாக்க முடியவில்லை: {container_resp}")
+            return
+
+        for _ in range(20):
+            time.sleep(6)
+            status_resp = requests.get(
+                f"{GRAPH_API_BASE}/{creation_id}",
+                params={"fields": "status_code", "access_token": ig_token},
+                timeout=30,
+            ).json()
+            status_code = status_resp.get("status_code")
+            if status_code == "FINISHED":
+                break
+            if status_code == "ERROR":
+                print(f"  [Instagram] வீடியோ ப்ராசஸிங் பிழை: {status_resp}")
+                return
+
+        pub_resp = requests.post(
+            f"{GRAPH_API_BASE}/{ig_user_id}/media_publish",
+            data={"creation_id": creation_id, "access_token": ig_token},
+            timeout=60,
+        ).json()
+
+        if "id" in pub_resp:
+            print(f"  [Instagram] Reels-ல் வெற்றிகரமாக அப்லோட் ஆனது! Media ID: {pub_resp['id']}")
+        else:
+            print(f"  [Instagram] Publish பிழை: {pub_resp}")
+
+    except Exception as exc:
+        print(f"  [Instagram] விதிவிலக்கு பிழை (YouTube பாதிக்கப்படவில்லை): {exc}")
+    finally:
+        if release_id:
+            requests.delete(
+                f"{GITHUB_API_BASE}/repos/{gh_repo}/releases/{release_id}",
+                headers=gh_headers,
+                timeout=30,
+            )
+            requests.delete(
+                f"{GITHUB_API_BASE}/repos/{gh_repo}/git/refs/tags/{tag_name}",
+                headers=gh_headers,
+                timeout=30,
+            )
 
 
 if __name__ == "__main__":
@@ -615,8 +755,10 @@ if __name__ == "__main__":
     print("4. ஆடியோ தயார் செய்யப்படுகிறது...")
     audio_track = prepare_final_audio(voice_file)
 
-    print("5. High-Bitrate HD Zoom எஃபெக்ட் மற்றும் சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
+    print("5. 1080x1920 Full HD (60fps) Zoom எஃபெக்ட் மற்றும் சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
     final_video = build_story_video(images, durations, audio_track)
 
-    print("6. YouTube-ல் பதிவேற்றப்படுகிறது...")
+    print("6. YouTube, Facebook Page மற்றும் Instagram Reels-ல் பதிவேற்றப்படுகிறது...")
     upload_to_youtube(final_video, info_data)
+    upload_to_facebook_page(final_video, info_data)
+    upload_to_instagram_reels(final_video, info_data)
