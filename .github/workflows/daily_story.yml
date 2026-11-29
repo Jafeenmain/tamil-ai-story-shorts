@@ -2,8 +2,8 @@ name: Daily Tamil Strange Info Short
 
 on:
   schedule:
-    - cron: '30 13 * * *'  # தினமும் இரவு 7:00 PM IST (13:30 UTC)
-    - cron: '30 16 * * *'  # தினமும் இரவு 10:00 PM IST (16:30 UTC)
+    - cron: '17 13 * * *'  # மாலை 6:47 PM IST (13:17 UTC)
+    - cron: '17 16 * * *'  # இரவு 9:47 PM IST (16:17 UTC)
   workflow_dispatch:
 
 permissions:
