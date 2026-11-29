@@ -18,6 +18,7 @@ from googleapiclient.http import MediaFileUpload
 NUM_SCENES = 5
 MAX_VIDEO_SECONDS = 59.0        # Shorts & Reels-க்காக 60 விநாடிக்குள் துல்லியமாக இருக்க
 
+THUMBNAIL_SCENE_INDEX = 0       # 0 = Scene 1 (Hook), 1 = Scene 2 ... 4 = Scene 5
 SHOW_ENGLISH_SUBTITLES = True   # சப்டைட்டில் வேண்டாம் என்றால் False என மாற்றவும்
 SUBTITLE_FONT_SIZE = 8          # சிறிய அளவு: 8 அல்லது 9 | முக்கியக் காட்சிகளை மறைக்காதவாறு
 
@@ -513,6 +514,31 @@ def generate_google_ai_images(client, prompts):
     return image_files
 
 
+def create_thumbnail(image_files, scene_index=THUMBNAIL_SCENE_INDEX):
+    """தேர்ந்தெடுத்த காட்சிப் படத்தை 1080x1920 JPEG தம்ப்நெயிலாக உருவாக்குதல்"""
+    safe_index = max(0, min(scene_index, len(image_files) - 1))
+    chosen_img = image_files[safe_index]
+    thumb_path = "thumbnail.jpg"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            chosen_img,
+            "-vf",
+            "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,eq=contrast=1.06:saturation=1.08",
+            "-frames:v",
+            "1",
+            "-q:v",
+            "2",
+            thumb_path,
+        ],
+        check=True,
+    )
+    print(f"  [Thumbnail] காட்சி {safe_index + 1} படத்திலிருந்து {thumb_path} உருவாக்கப்பட்டது.")
+    return thumb_path
+
+
 def prepare_final_audio(voice_file):
     """குரலுக்கு Podcast-Mic தரம் (EQ) மற்றும் bgm.mp3 இருந்தால் பின்னணி இசை சேர்த்தல்"""
     voice_eq = "highpass=f=80,equalizer=f=200:t=q:w=1:g=2.5,equalizer=f=3500:t=q:w=1.5:g=2,dynaudnorm"
@@ -571,7 +597,7 @@ def prepare_final_audio(voice_file):
 
 
 def build_story_video(image_files, scene_durations, scenes, audio_file):
-    """அமைதியான காட்சிகளுக்கு மெதுவான Zoom மற்றும் திருப்பங்களுக்கு அழுத்தமான Zoom-உடன் 1080x1920 (60fps) வீடியோ"""
+    """கருப்புத் தொடக்கம் இல்லாத முதல் காட்சி மற்றும் 1080x1920 (60fps) மாறுபட்ட Zoom வீடியோ"""
     fps = 60
     clip_files = []
 
@@ -603,12 +629,18 @@ def build_story_video(image_files, scene_durations, scenes, audio_file):
             )
             eq_filter = "eq=contrast=1.03:saturation=1.05"
 
+        # முதல் காட்சியில் (idx == 0) fade-in தவிர்த்தால், முதல் ஃபிரேம் கருப்பாக வராது
+        if idx == 0:
+            fade_filter = f"fade=t=out:st={fade_out_start:.2f}:d=0.25"
+        else:
+            fade_filter = f"fade=t=in:st=0:d=0.25,fade=t=out:st={fade_out_start:.2f}:d=0.25"
+
         vf_chain = (
             f"scale=1620:2880:force_original_aspect_ratio=increase:flags=lanczos,"
             f"crop=1620:2880,{zoom_filter},"
             f"unsharp=5:5:0.5:5:5:0.0,"
             f"{eq_filter},"
-            f"fade=t=in:st=0:d=0.25,fade=t=out:st={fade_out_start:.2f}:d=0.25,"
+            f"{fade_filter},"
             f"format=yuv420p"
         )
 
@@ -751,8 +783,8 @@ def upload_to_youtube(video_path, data):
     print(f"  [YouTube] வெற்றிகரமாக அப்லோட் ஆனது! {YT_SHORTS_BASE}{video_id}")
 
 
-def upload_to_facebook_page(video_path, data):
-    """2. Facebook Page-ல் நேரடியாக வீடியோ பதிவேற்றுதல்"""
+def upload_to_facebook_page(video_path, thumbnail_path, data):
+    """2. Facebook Page-ல் தம்ப்நெயிலுடன் நேரடியாக வீடியோ பதிவேற்றுதல்"""
     fb_page_id = os.environ.get("FB_PAGE_ID", "").strip()
     fb_token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
 
@@ -764,27 +796,38 @@ def upload_to_facebook_page(video_path, data):
 
     try:
         with open(video_path, "rb") as vf:
-            resp = requests.post(
-                f"{GRAPH_API_BASE}/{fb_page_id}/videos",
-                data={
-                    "access_token": fb_token,
-                    "title": data["title"].replace("#Shorts", "").strip()[:95],
-                    "description": caption,
-                },
-                files={"source": ("short.mp4", vf, "video/mp4")},
-                timeout=180,
-            )
+            files = {"source": ("short.mp4", vf, "video/mp4")}
+            thumb_file = None
+            if thumbnail_path and os.path.exists(thumbnail_path):
+                thumb_file = open(thumbnail_path, "rb")
+                files["thumb"] = ("thumbnail.jpg", thumb_file, "image/jpeg")
+
+            try:
+                resp = requests.post(
+                    f"{GRAPH_API_BASE}/{fb_page_id}/videos",
+                    data={
+                        "access_token": fb_token,
+                        "title": data["title"].replace("#Shorts", "").strip()[:95],
+                        "description": caption,
+                    },
+                    files=files,
+                    timeout=180,
+                )
+            finally:
+                if thumb_file:
+                    thumb_file.close()
+
         result = resp.json()
         if "id" in result:
-            print(f"  [Facebook] Page-ல் வெற்றிகரமாக அப்லோட் ஆனது! Video ID: {result['id']}")
+            print(f"  [Facebook] Page-ல் தம்ப்நெயிலுடன் வெற்றிகரமாக அப்லோட் ஆனது! Video ID: {result['id']}")
         else:
             print(f"  [Facebook] அப்லோட் பிழை: {result}")
     except Exception as exc:
         print(f"  [Facebook] விதிவிலக்கு பிழை (YouTube பாதிக்கப்படவில்லை): {exc}")
 
 
-def upload_to_instagram_reels(video_path, data):
-    """3. தற்காலிக GitHub Release URL வழியாக Instagram Reels-ல் பதிவேற்றுதல்"""
+def upload_to_instagram_reels(video_path, thumbnail_path, data):
+    """3. தற்காலிக GitHub Release URL வழியாக கவர் படத்துடன் Instagram Reels-ல் பதிவேற்றுதல்"""
     ig_user_id = os.environ.get("IG_USER_ID", "").strip()
     ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
@@ -828,16 +871,34 @@ def upload_to_instagram_reels(video_path, data):
             )
         public_video_url = asset_resp.json()["browser_download_url"]
 
+        public_cover_url = None
+        if thumbnail_path and os.path.exists(thumbnail_path):
+            with open(thumbnail_path, "rb") as tf:
+                cover_resp = requests.post(
+                    f"{upload_url}?name=cover.jpg",
+                    headers={
+                        "Authorization": f"Bearer {gh_token}",
+                        "Content-Type": "image/jpeg",
+                    },
+                    data=tf.read(),
+                    timeout=60,
+                )
+            public_cover_url = cover_resp.json().get("browser_download_url")
+
         caption = f"{data['title'].replace('#Shorts', '').strip()}\n\n{data['description'].replace('#Shorts', '#Reels #InstagramReels')}"
+        media_payload = {
+            "media_type": "REELS",
+            "video_url": public_video_url,
+            "caption": caption,
+            "share_to_feed": "true",
+            "access_token": ig_token,
+        }
+        if public_cover_url:
+            media_payload["cover_url"] = public_cover_url
+
         container_resp = requests.post(
             f"{GRAPH_API_BASE}/{ig_user_id}/media",
-            data={
-                "media_type": "REELS",
-                "video_url": public_video_url,
-                "caption": caption,
-                "share_to_feed": "true",
-                "access_token": ig_token,
-            },
+            data=media_payload,
             timeout=60,
         ).json()
 
@@ -867,7 +928,7 @@ def upload_to_instagram_reels(video_path, data):
         ).json()
 
         if "id" in pub_resp:
-            print(f"  [Instagram] Reels-ல் வெற்றிகரமாக அப்லோட் ஆனது! Media ID: {pub_resp['id']}")
+            print(f"  [Instagram] Reels-ல் கவர் படத்துடன் வெற்றிகரமாக அப்லோட் ஆனது! Media ID: {pub_resp['id']}")
         else:
             print(f"  [Instagram] Publish பிழை: {pub_resp}")
 
@@ -907,6 +968,7 @@ if __name__ == "__main__":
     print(f"3. Google AI மூலம் {len(scenes)} உயர் தர 9:16 படங்கள் உருவாக்கப்படுகின்றன...")
     prompts = [s["image_prompt"] for s in scenes]
     images = generate_google_ai_images(genai_client, prompts)
+    thumbnail_file = create_thumbnail(images, THUMBNAIL_SCENE_INDEX)
 
     print("4. ஆடியோ தயார் செய்யப்படுகிறது...")
     audio_track = prepare_final_audio(voice_file)
@@ -920,7 +982,7 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"  [YouTube] அப்லோட் பிழை (மற்ற தளங்கள் தொடரும்): {exc}")
 
-    upload_to_facebook_page(final_video, info_data)
-    upload_to_instagram_reels(final_video, info_data)
+    upload_to_facebook_page(final_video, thumbnail_file, info_data)
+    upload_to_instagram_reels(final_video, thumbnail_file, info_data)
 
     save_topic_to_history(info_data["title"], info_data.get("core_topic_en", ""))
