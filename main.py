@@ -523,12 +523,11 @@ def build_story_video(image_files, scene_durations, scenes, audio_file):
 
     for idx, (img_path, scene_dur) in enumerate(zip(image_files, scene_durations)):
         clip_name = f"clip_{idx}.mp4"
-        frames = max(60, int(scene_dur * fps) + 6)
+        frames = max(60, int(round(scene_dur * fps)) + 6)
         fade_out_start = max(0.3, scene_dur - 0.25)
         pace = scenes[idx].get("pace", "slow_mystery") if idx < len(scenes) else "slow_mystery"
 
         if pace == "intense_twist":
-            # முக்கியத் திருப்பம் / அழுத்தமான காட்சி: சற்று வேகமான Zoom மற்றும் தெளிவான Contrast
             zoom_filter = (
                 f"zoompan=z='min(zoom+0.00045,1.24)':"
                 f"x='iw/2-(iw/zoom/2)':y='ih/2.3-(ih/zoom/2)':"
@@ -536,7 +535,6 @@ def build_story_video(image_files, scene_durations, scenes, audio_file):
             )
             eq_filter = "eq=contrast=1.10:saturation=1.12"
         elif idx % 2 == 0:
-            # அமைதியான / மர்மமான காட்சி: மெதுவான Zoom In
             zoom_filter = (
                 f"zoompan=z='min(zoom+0.00022,1.15)':"
                 f"x='iw/2-(iw/zoom/2)':y='ih/2.2-(ih/zoom/2)':"
@@ -544,7 +542,6 @@ def build_story_video(image_files, scene_durations, scenes, audio_file):
             )
             eq_filter = "eq=contrast=1.03:saturation=1.05"
         else:
-            # அமைதியான / மர்மமான காட்சி: மெதுவான Zoom Out
             zoom_filter = (
                 f"zoompan=z='if(lte(on,1),1.15,max(1.0,zoom-0.00022))':"
                 f"x='iw/2-(iw/zoom/2)':y='ih/2.2-(ih/zoom/2)':"
@@ -824,16 +821,19 @@ def upload_to_instagram_reels(video_path, data):
         print(f"  [Instagram] விதிவிலக்கு பிழை (YouTube பாதிக்கப்படவில்லை): {exc}")
     finally:
         if release_id:
-            requests.delete(
-                f"{GITHUB_API_BASE}/repos/{gh_repo}/releases/{release_id}",
-                headers=gh_headers,
-                timeout=30,
-            )
-            requests.delete(
-                f"{GITHUB_API_BASE}/repos/{gh_repo}/git/refs/tags/{tag_name}",
-                headers=gh_headers,
-                timeout=30,
-            )
+            try:
+                requests.delete(
+                    f"{GITHUB_API_BASE}/repos/{gh_repo}/releases/{release_id}",
+                    headers=gh_headers,
+                    timeout=30,
+                )
+                requests.delete(
+                    f"{GITHUB_API_BASE}/repos/{gh_repo}/git/refs/tags/{tag_name}",
+                    headers=gh_headers,
+                    timeout=30,
+                )
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":
@@ -861,7 +861,11 @@ if __name__ == "__main__":
     final_video = build_story_video(images, durations, scenes, audio_track)
 
     print("6. YouTube, Facebook Page மற்றும் Instagram Reels-ல் பதிவேற்றப்படுகிறது...")
-    upload_to_youtube(final_video, info_data)
+    try:
+        upload_to_youtube(final_video, info_data)
+    except Exception as exc:
+        print(f"  [YouTube] அப்லோட் பிழை (மற்ற தளங்கள் தொடரும்): {exc}")
+
     upload_to_facebook_page(final_video, info_data)
     upload_to_instagram_reels(final_video, info_data)
 
