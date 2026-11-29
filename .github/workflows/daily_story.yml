@@ -2,8 +2,9 @@ name: Daily Tamil AI Story Short
 
 on:
   schedule:
-    - cron: '30 13 * * *' # தினமும் மாலை 7:00 PM IST (UTC 1:30 PM)
-  workflow_dispatch:      # எப்போது வேண்டுமானாலும் நீங்களே கிளிக் செய்து இயக்கலாம்
+    - cron: '30 13 * * *'  # 7:00 PM IST (13:30 UTC)
+    - cron: '30 16 * * *'  # 10:00 PM IST (16:30 UTC)
+  workflow_dispatch:
 
 jobs:
   generate-story-short:
