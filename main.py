@@ -112,7 +112,7 @@ def is_duplicate_topic(core_topic_en, title, past_topics):
 
 
 def save_topic_to_history(title, core_topic_en=""):
-    """புதிய ஆங்கில மையப் பொருள் + தமிழ் தலைப்பை history.txt கோப்பில் சேமித்தல்"""
+    """புதிய ஆங்கில மையப் பொருள் + தலைப்பை history.txt கோப்பில் சேமித்தல்"""
     clean_title = title.replace("#Shorts", "").strip()
     clean_core = core_topic_en.strip()
     if not clean_title:
@@ -124,7 +124,7 @@ def save_topic_to_history(title, core_topic_en=""):
 
 
 def generate_strange_info(client, num_scenes, past_topics):
-    """Gemini AI மூலம் முற்றிலும் புதிய 55-59 விநாடி தமிழ் விசித்திரத் தகவல் உருவாக்குதல்"""
+    """Gemini AI மூலம் முற்றிலும் புதிய 55-59 விநாடி தமிழ் ஸ்கிரிப்ட் + ஆங்கில தலைப்பு/ஹேஷ்டேக் உருவாக்குதல்"""
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist)
     today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
@@ -187,13 +187,14 @@ def generate_strange_info(client, num_scenes, past_topics):
         6. ஒவ்வொரு காட்சிக்கும் "pace" மதிப்பை "slow_mystery" (அமைதியான/மர்மமான காட்சி) அல்லது "intense_twist" (முக்கியத் திருப்பம்/அழுத்தமான காட்சி) என இரண்டில் ஒன்றைத் தேர்ந்தெடு.
         7. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
         8. "core_topic_en" என்பதில் இந்தத் தகவலின் மையப் பொருளை 2 முதல் 4 ஆங்கில வார்த்தைகளில் தெளிவாக எழுது (உதாரணம்: "Pistol Shrimp shockwave" அல்லது "Antikythera Mechanism").
+        9. முக்கியம்: "title", "description", ஹேஷ்டேக்குகள் மற்றும் "tags" ஆகியவை 100% ஆங்கிலத்தில் (English only — தமிழ் எழுத்துகள் வேண்டாம்) மட்டும் இருக்க வேண்டும். ஆனால் scenes-க்குள் உள்ள "tamil_text" மட்டும் இயல்பான பேச்சுத்தமிழில் இருக்க வேண்டும்.
 
         கீழே உள்ள சரியான JSON வடிவத்தில் மட்டும் பதில் கொடு:
         {{
           "core_topic_en": "2-4 word English core subject",
-          "title": "விசித்திரமான தகவலைக் கூறும் கவர்ச்சியான தமிழ் தலைப்பு (75 எழுத்துகளுக்குள், கடைசியில் #Shorts சேர்க்கவும்)",
-          "description": "இந்த விசித்திரமான தகவலின் 2 வரி தமிழ் சுருக்கம் மற்றும் #Shorts #StrangeFacts #TamilFacts #UnknownFacts #TamilShorts ஹேஷ்டேக்குகள்",
-          "tags": ["Strange Facts Tamil", "Unknown Facts Tamil", "Tamil Facts", "Science Facts Tamil", "Shorts"],
+          "title": "Catchy, curiosity-driven English title under 70 characters (English only, ending with #Shorts)",
+          "description": "Short 2-line English summary of this strange fact + 6 to 8 relevant English hashtags including #Shorts #StrangeFacts #DidYouKnow #UnknownFacts #MindBlowingFacts #TamilFacts",
+          "tags": ["Strange Facts", "Did You Know", "Unknown Facts", "Mind Blowing Facts", "Tamil Facts", "Shorts"],
           "scenes": [
             {scene_examples}
           ]
@@ -761,7 +762,7 @@ def upload_to_youtube(video_path, data):
         "snippet": {
             "title": title[:95],
             "description": data["description"],
-            "tags": data.get("tags", ["Strange Facts Tamil", "Shorts"]),
+            "tags": data.get("tags", ["Strange Facts", "Did You Know", "Tamil Facts", "Shorts"]),
             "categoryId": "24",
         },
         "status": {
