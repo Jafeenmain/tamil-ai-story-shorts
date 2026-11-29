@@ -3,7 +3,7 @@ import os
 import random
 import subprocess
 import time
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from google import genai
 from google.genai import types
 from google.oauth2.credentials import Credentials
@@ -11,36 +11,41 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 # ==========================================================
-# Settings — ₹500 Monthly Budget & 60-Second Tamil Shorts
+# செட்டிங்ஸ் — ₹1,100 மாதாந்திர பட்ஜெட் & தினமும் 2 வீடியோக்கள்
 # ==========================================================
-# 5 scenes = ~₹469/month for daily uploads (stops cleanly at $5 cap)
+# 5 காட்சிகள் × 2 வீடியோ/நாள் = மாதம் 300 படங்கள் (~₹938–₹985, ₹1,100 பட்ஜெட்டுக்குள்)
 NUM_SCENES = 5
-MAX_VIDEO_SECONDS = 59.0        # Keeps video strictly under 60s for Shorts
+MAX_VIDEO_SECONDS = 59.0        # Shorts-க்காக 60 விநாடிக்குள் துல்லியமாக இருக்க
 
-SHOW_ENGLISH_SUBTITLES = True   # Set False to completely remove subtitles
-SUBTITLE_FONT_SIZE = 9          # Small & clean: 8 or 9 | Medium: 11
+SHOW_ENGLISH_SUBTITLES = True   # சப்டைட்டில் வேண்டாம் என்றால் False என மாற்றவும்
+SUBTITLE_FONT_SIZE = 9          # சிறிய அளவு: 8 அல்லது 9 | சற்று பெரியது: 11
 
-# Tamil voiceover subscribe line appended naturally at the end
+# வீடியோ முடிவில் சேரும் தமிழ் சப்ஸ்கிரைப் குரல்
 SUBSCRIBE_OUTRO_TAMIL = "மேலும் பயனுள்ள வீடியோக்களுக்கு இந்த சேனலை சப்ஸ்கிரைப் செய்யவும்."
 SUBSCRIBE_OUTRO_ENGLISH = "Subscribe to this channel for more useful videos."
 
-# Male voice (best for strange/mysterious facts): "ta-IN-ValluvarNeural"
-# Female voice: "ta-IN-PallaviNeural"
+# ஆண் குரல்: "ta-IN-ValluvarNeural" | பெண் குரல்: "ta-IN-PallaviNeural"
 TAMIL_VOICE = "ta-IN-ValluvarNeural"
 VOICE_RATE = "-7%"
 
-STRANGE_TOPICS = [
+MORNING_TOPICS = [
     "இயற்கை மற்றும் விலங்குகளின் விசித்திரமான, யாரும் எளிதில் நம்பாத நடத்தை அல்லது நிகழ்வு",
     "அறிவியல் மற்றும் விண்வெளியில் நடந்த வினோதமான, வியப்பூட்டும் உண்மைத் தகவல்",
-    "வரலாறு மற்றும் பண்டைய நாகரிகங்களில் பதிவான விசித்திரமான, சுவாரசியமான ரகசியம்",
     "மனித உடல் அல்லது மூளை பற்றிய விசித்திரமான, அதிர்ச்சியூட்டும் உண்மை",
-    "உலகில் உள்ள வினோதமான இடங்கள் அல்லது அரிய நிகழ்வுகள் பற்றிய ஒரு சுவாரசியத் தகவல்",
+    "கடலுக்கு அடியில் உள்ள வினோதமான உயிரினங்கள் அல்லது அரிய இயற்கை அதிசயம்",
 ]
 
-# Google AI Image Models (Nano Banana 2.1 primary, 3.1 Flash Lite Image fallback)
+EVENING_TOPICS = [
+    "வரலாறு மற்றும் பண்டைய நாகரிகங்களில் பதிவான விசித்திரமான, சுவாரசியமான ரகசியம்",
+    "உலகில் உள்ள வினோதமான இடங்கள் அல்லது யாராலும் விளக்க முடியாத அரிய நிகழ்வு",
+    "பழங்கால கண்டுபிடிப்புகள் அல்லது மர்மமான புராதன இடங்கள் பற்றிய சுவாரசியத் தகவல்",
+    "உலக நாடுகளில் உள்ள விசித்திரமான சட்டங்கள், பழக்கவழக்கங்கள் அல்லது அரிய உண்மை",
+]
+
+# Google AI பட மாடல்கள் (முதலில் Nano Banana 2.1, பிஸியாக இருந்தால் 3.1 Flash Lite Image)
 IMAGE_MODELS = ["gemini-nano-banana-2.1", "gemini-3.1-flash-lite-image"]
 
-# Safe URL construction so copy-paste never breaks links
+# காப்பி-பேஸ்ட் செய்யும்போது URL உடையாமல் இருக்க பாதுகாப்பான இணைப்பு
 TOKEN_URI = "https" + "://oauth2.googleapis.com/token"
 YOUTUBE_SCOPE = "https" + "://www.googleapis.com/auth/youtube.upload"
 YT_SHORTS_BASE = "https" + "://youtube.com/shorts/"
@@ -51,10 +56,20 @@ def get_genai_client():
 
 
 def generate_strange_info(client, num_scenes):
-    """Generate one strange Tamil information Short (~55-59s), English subtitles, and 5 image prompts."""
-    today = datetime.now().strftime("%Y-%m-%d")
-    topic = random.choice(STRANGE_TOPICS)
-    words_per_scene = "20 முதல் 24" if num_scenes == 5 else "24 முதல் 28"
+    """Gemini AI மூலம் 55-59 விநாடி தமிழ் விசித்திரத் தகவல், ஆங்கில சப்டைட்டில் மற்றும் படப் ப்ராம்ட்கள்"""
+    ist = timezone(timedelta(hours=5, minutes=30))
+    now_ist = datetime.now(ist)
+    today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
+
+    # காலை மற்றும் இரவு ஓட்டங்களுக்கு வெவ்வேறு தலைப்புப் பிரிவுகள்
+    if now_ist.hour < 15:
+        topic = random.choice(MORNING_TOPICS)
+        slot_label = "காலைப் பதிவு (Morning Edition)"
+    else:
+        topic = random.choice(EVENING_TOPICS)
+        slot_label = "மாலைப் பதிவு (Evening Edition)"
+
+    words_per_scene = "20 முதல் 24"
 
     scene_examples = ",\n        ".join(
         [
@@ -78,10 +93,10 @@ def generate_strange_info(client, num_scenes):
             )
 
         prompt = f"""
-        இன்றைய தேதி: {today}
+        இன்றைய நேரம்: {today_str} ({slot_label})
         தகவல் வகை: {topic}
 
-        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
+        "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
 
         விதிகள்:
         1. முதல் காட்சி பார்வையாளர்களை உடனே நிறுத்திப் பார்க்க வைக்கும் விசித்திரமான Hook ஆக இருக்க வேண்டும்.
@@ -108,7 +123,7 @@ def generate_strange_info(client, num_scenes):
         for attempt in range(3):
             for model_name in models_to_try:
                 try:
-                    print(f"  Generating strange fact with {model_name} (attempt {attempt + 1})...")
+                    print(f"  {model_name} மூலம் விசித்திரத் தகவல் எழுதப்படுகிறது (சுற்று {attempt + 1})...")
                     response = client.models.generate_content(
                         model=model_name,
                         contents=prompt,
@@ -117,7 +132,7 @@ def generate_strange_info(client, num_scenes):
                     break
                 except Exception as exc:
                     last_error = exc
-                    print(f"  {model_name} busy: {exc}")
+                    print(f"  {model_name} தற்காலிக பிஸி: {exc}")
                     time.sleep(5)
             if response is not None:
                 break
@@ -136,10 +151,10 @@ def generate_strange_info(client, num_scenes):
         info_data = parsed
 
         if len(scenes) >= num_scenes and total_words >= 85:
-            print(f"  Total Tamil words: {total_words}")
+            print(f"  மொத்த தமிழ் வார்த்தைகள்: {total_words}")
             break
 
-        print(f"  Script too short ({total_words} words), retrying for ~60s length...")
+        print(f"  ஸ்கிரிப்ட் சற்று சிறியது ({total_words} வார்த்தைகள்) — 60 விநாடிக்கு ஏற்றபடி விரிவாக்கப்படுகிறது...")
 
     return info_data
 
@@ -210,7 +225,7 @@ def synth_tts_segment(text, out_file):
 
 
 def create_voice_and_english_subtitles(scenes):
-    """Generate Tamil voiceover with subscribe outro, fit under 60s, and build synced English SRT."""
+    """தமிழ் குரல் + சப்ஸ்கிரைப் முடிவுரை உருவாக்கி 60 விநாடிக்குள் பொருத்துதல்"""
     seg_files = []
     scene_durations = []
     subtitle_segments = []
@@ -225,7 +240,7 @@ def create_voice_and_english_subtitles(scenes):
         scene_durations.append(seg_dur)
         subtitle_segments.append((seg_dur, english_text))
 
-    # Append spoken Tamil subscribe call-to-action at the end of the last scene
+    # இறுதியில் தமிழ் சப்ஸ்கிரைப் குரலைச் சேர்த்தல்
     outro_file = "seg_outro.mp3"
     outro_dur = synth_tts_segment(SUBSCRIBE_OUTRO_TAMIL, outro_file)
     seg_files.append(outro_file)
@@ -259,7 +274,7 @@ def create_voice_and_english_subtitles(scenes):
 
     if raw_total > 59.5:
         speed = min(raw_total / MAX_VIDEO_SECONDS, 1.35)
-        print(f"  Audio was {raw_total:.1f}s — adjusting to fit {MAX_VIDEO_SECONDS:.0f}s ({speed:.2f}x)...")
+        print(f"  ஆடியோ {raw_total:.1f}s ஆக இருந்தது — {MAX_VIDEO_SECONDS:.0f}s-க்குள் சரிசெய்யப்படுகிறது...")
         subprocess.run(
             [
                 "ffmpeg",
@@ -317,7 +332,7 @@ def create_voice_and_english_subtitles(scenes):
 
 
 def generate_google_ai_images(client, prompts):
-    """Generate 9:16 HD images via Google Gemini Nano Banana 2.1."""
+    """Google Gemini Nano Banana 2.1 மூலம் உயர் தர 9:16 AI படங்களை உருவாக்குதல்"""
     image_files = []
     style_suffix = (
         " Vertical 9:16 portrait composition, cinematic photorealistic film still, "
@@ -333,8 +348,8 @@ def generate_google_ai_images(client, prompts):
             for model_name in IMAGE_MODELS:
                 try:
                     print(
-                        f"  Generating Google image {idx + 1}/{len(prompts)} "
-                        f"({model_name}, attempt {attempt + 1})..."
+                        f"  Google படம் {idx + 1}/{len(prompts)} உருவாக்கப்படுகிறது "
+                        f"({model_name}, முயற்சி {attempt + 1})..."
                     )
                     response = client.models.generate_content(
                         model=model_name,
@@ -367,9 +382,9 @@ def generate_google_ai_images(client, prompts):
 
                     if saved:
                         break
-                    print(f"  {model_name} returned no image; retrying...")
+                    print(f"  {model_name} படம் திருப்பி அனுப்பவில்லை; மீண்டும் முயற்சி...")
                 except Exception as exc:
-                    print(f"  {model_name} error: {exc}")
+                    print(f"  {model_name} பிழை: {exc}")
                     time.sleep(4)
 
             if saved:
@@ -383,7 +398,7 @@ def generate_google_ai_images(client, prompts):
 
     if not image_files:
         raise RuntimeError(
-            "Failed to generate Google AI images. Check that Paid Billing is active and balance/spend cap is available."
+            "Google AI படங்களை உருவாக்க முடியவில்லை. Paid Billing மற்றும் Spend Cap வரம்பைச் சரிபார்க்கவும்."
         )
 
     while len(image_files) < len(prompts):
@@ -393,9 +408,9 @@ def generate_google_ai_images(client, prompts):
 
 
 def prepare_final_audio(voice_file):
-    """Mix bgm.mp3 at 12% volume if present in the repository."""
+    """ரெப்போசிட்டரியில் bgm.mp3 இருந்தால் 12% சத்தத்தில் பின்னணி இசையாகச் சேர்த்தல்"""
     if os.path.exists("bgm.mp3"):
-        print("  bgm.mp3 found — mixing background music...")
+        print("  bgm.mp3 கண்டறியப்பட்டது — பின்னணி இசை சேர்க்கப்படுகிறது...")
         subprocess.run(
             [
                 "ffmpeg",
@@ -423,7 +438,7 @@ def prepare_final_audio(voice_file):
 
 
 def build_story_video(image_files, scene_durations, audio_file):
-    """Render 1080x1920 HD video with smooth zoom effects and small English subtitles."""
+    """High-Bitrate HD தரத்தில் Zoom எஃபெக்ட் மற்றும் சிறிய ஆங்கில சப்டைட்டில் சேர்த்தல்"""
     fps = 30
     clip_files = []
 
@@ -536,7 +551,7 @@ def build_story_video(image_files, scene_durations, audio_file):
 
 
 def upload_to_youtube(video_path, data):
-    """Upload the final Short via YouTube Data API v3."""
+    """YouTube Data API v3 மூலம் Shorts வீடியோவைப் பதிவேற்றுதல்"""
     creds = Credentials(
         token=None,
         refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"].strip(),
@@ -578,30 +593,30 @@ def upload_to_youtube(video_path, data):
         _, response = request.next_chunk()
 
     video_id = response["id"]
-    print(f"Uploaded successfully! {YT_SHORTS_BASE}{video_id}")
+    print(f"வெற்றிகரமாக அப்லோட் ஆனது! {YT_SHORTS_BASE}{video_id}")
 
 
 if __name__ == "__main__":
     genai_client = get_genai_client()
 
-    print(f"1. Generating strange Tamil info ({NUM_SCENES} scenes)...")
+    print(f"1. Gemini மூலம் விசித்திரத் தகவல் ({NUM_SCENES} காட்சிகள்) உருவாக்கப்படுகிறது...")
     info_data = generate_strange_info(genai_client, NUM_SCENES)
     scenes = info_data["scenes"][:NUM_SCENES]
-    print("Title:", info_data["title"])
+    print("தலைப்பு:", info_data["title"])
 
-    print("2. Creating Tamil voiceover with subscribe outro and English subtitles...")
+    print("2. தமிழ் குரல், சப்ஸ்கிரைப் முடிவுரை மற்றும் ஆங்கில சப்டைட்டில் உருவாக்கப்படுகிறது...")
     voice_file, durations, total_dur = create_voice_and_english_subtitles(scenes)
-    print(f"Final video duration: {total_dur:.1f}s ({len(scenes)} scenes)")
+    print(f"இறுதி வீடியோ நீளம்: {total_dur:.1f} விநாடிகள் ({len(scenes)} காட்சிகள்)")
 
-    print(f"3. Generating {len(scenes)} HD 9:16 images via Google AI...")
+    print(f"3. Google AI மூலம் {len(scenes)} உயர் தர 9:16 படங்கள் உருவாக்கப்படுகின்றன...")
     prompts = [s["image_prompt"] for s in scenes]
     images = generate_google_ai_images(genai_client, prompts)
 
-    print("4. Preparing audio track...")
+    print("4. ஆடியோ தயார் செய்யப்படுகிறது...")
     audio_track = prepare_final_audio(voice_file)
 
-    print("5. Rendering HD video with zoom effects and English subtitles...")
+    print("5. High-Bitrate HD Zoom எஃபெக்ட் மற்றும் சப்டைட்டிலுடன் இறுதி வீடியோ உருவாக்கப்படுகிறது...")
     final_video = build_story_video(images, durations, audio_track)
 
-    print("6. Uploading to YouTube...")
+    print("6. YouTube-ல் பதிவேற்றப்படுகிறது...")
     upload_to_youtube(final_video, info_data)
