@@ -527,21 +527,22 @@ def build_story_video(image_files, scene_durations, scenes, audio_file):
 
     for idx, (img_path, scene_dur) in enumerate(zip(image_files, scene_durations)):
         clip_name = f"clip_{idx}.mp4"
-        frames = max(60, int(scene_dur * fps) + 6)
+        frames = max(60, int(round(scene_dur * fps)) + 6)
+        denom = max(1, frames - 1)
         fade_out_start = max(0.3, scene_dur - 0.25)
         scene_meta = scenes[idx] if idx < len(scenes) else {}
         pace = scene_meta.get("pace", "slow_mystery")
         pan = scene_meta.get("pan", fallback_pans[idx % len(fallback_pans)])
 
         if pan == "left_to_right":
-            x_expr = "(iw-iw/zoom)*on/max(1,d-1)"
+            x_expr = f"(iw-iw/zoom)*on/{denom}"
             y_expr = "ih/2.2-(ih/zoom/2)"
         elif pan == "right_to_left":
-            x_expr = "(iw-iw/zoom)*(1-on/max(1,d-1))"
+            x_expr = f"(iw-iw/zoom)*(1-on/{denom})"
             y_expr = "ih/2.2-(ih/zoom/2)"
         elif pan == "top_to_bottom":
             x_expr = "iw/2-(iw/zoom/2)"
-            y_expr = "(ih-ih/zoom)*0.75*on/max(1,d-1)"
+            y_expr = f"(ih-ih/zoom)*0.75*on/{denom}"
         else:
             x_expr = "iw/2-(iw/zoom/2)"
             y_expr = "ih/2.2-(ih/zoom/2)"
