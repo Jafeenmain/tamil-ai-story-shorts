@@ -14,7 +14,6 @@ from googleapiclient.http import MediaFileUpload
 # ==========================================================
 # செட்டிங்ஸ் — ₹1,100 மாதாந்திர பட்ஜெட் & 1080x1920 Full HD (60fps)
 # ==========================================================
-# 5 காட்சிகள் × 2 வீடியோ/நாள் = மாதம் 300 படங்கள் (~₹938–₹985, ₹1,100 பட்ஜெட்டுக்குள்)
 NUM_SCENES = 5
 MAX_VIDEO_SECONDS = 59.0        # Shorts & Reels-க்காக 60 விநாடிக்குள் துல்லியமாக இருக்க
 
@@ -25,9 +24,15 @@ SUBTITLE_FONT_SIZE = 9          # சிறிய அளவு: 8 அல்ல�
 SUBSCRIBE_OUTRO_TAMIL = "மேலும் பயனுள்ள வீடியோக்களுக்கு இந்த சேனலை சப்ஸ்கிரைப் செய்யவும்."
 SUBSCRIBE_OUTRO_ENGLISH = "Subscribe to this channel for more useful videos."
 
-# ஆண் குரல்: "ta-IN-ValluvarNeural" | பெண் குரல்: "ta-IN-PallaviNeural"
-TAMIL_VOICE = "ta-IN-ValluvarNeural"
+# ஒவ்வொரு வீடியோவுக்கும் ஆண்/பெண் குரல் தானாக மாறும்
+TAMIL_VOICES = [
+    "ta-IN-ValluvarNeural",     # ஆண் குரல்
+    "ta-IN-PallaviNeural",      # பெண் குரல்
+]
 VOICE_RATE = "-7%"
+
+HISTORY_FILE = "history.txt"
+MAX_HISTORY_IN_PROMPT = 80
 
 SLOT_7PM_TOPICS = [
     "இயற்கை மற்றும் விலங்குகளின் விசித்திரமான, யாரும் எளிதில் நம்பாத நடத்தை அல்லது நிகழ்வு",
@@ -58,7 +63,26 @@ def get_genai_client():
     return genai.Client(api_key=os.environ["GEMINI_API_KEY"].strip())
 
 
-def generate_strange_info(client, num_scenes):
+def load_past_topics():
+    """history.txt கோப்பில் உள்ள பழைய தலைப்புகளைப் படித்தல்"""
+    if not os.path.exists(HISTORY_FILE):
+        return []
+    with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+        lines = [line.strip() for line in f if line.strip()]
+    return lines[-MAX_HISTORY_IN_PROMPT:]
+
+
+def save_topic_to_history(title):
+    """புதிய தலைப்பை history.txt கோப்பில் சேமித்தல்"""
+    clean_title = title.replace("#Shorts", "").strip()
+    if not clean_title:
+        return
+    with open(HISTORY_FILE, "a", encoding="utf-8") as f:
+        f.write(f"{clean_title}\n")
+    print(f"  [History] '{clean_title}' தலைப்பு {HISTORY_FILE}-ல் சேமிக்கப்பட்டது.")
+
+
+def generate_strange_info(client, num_scenes, past_topics):
     """Gemini AI மூலம் 55-59 விநாடி தமிழ் விசித்திரத் தகவல், ஆங்கில சப்டைட்டில் மற்றும் படப் ப்ராம்ட்கள்"""
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist)
@@ -73,6 +97,15 @@ def generate_strange_info(client, num_scenes):
         slot_label = "இரவு 10 மணிப் பதிவு (10 PM Edition)"
 
     words_per_scene = "20 முதல் 24"
+
+    history_rule = ""
+    if past_topics:
+        joined_topics = "\n".join(f"- {t}" for t in past_topics)
+        history_rule = (
+            "\nமுக்கிய விதி (மீண்டும் வரக்கூடாது): கீழே உள்ள தலைப்புகள் ஏற்கனவே வீடியோவாகப் போடப்பட்டுவிட்டன. "
+            "இவற்றையோ அல்லது இவற்றைப் போன்ற தகவல்களையோ கண்டிப்பாகத் தவிர்த்து, முற்றிலும் புதிய தகவலை மட்டும் எழுது:\n"
+            f"{joined_topics}\n"
+        )
 
     scene_examples = ",\n        ".join(
         [
@@ -98,7 +131,7 @@ def generate_strange_info(client, num_scenes):
         prompt = f"""
         இன்றைய நேரம்: {today_str} ({slot_label})
         தகவல் வகை: {topic}
-
+        {history_rule}
         "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி சப்ஸ்கிரைப் வாக்கியத்துடன் சேர்த்து மொத்தம் 55 முதல் 59 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு விசித்திரமான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு.{extra_rule}
 
         விதிகள்:
@@ -204,14 +237,14 @@ def get_audio_duration(filepath):
     return float(output.decode().strip())
 
 
-def synth_tts_segment(text, out_file):
+def synth_tts_segment(text, out_file, voice_name):
     for attempt in range(3):
         try:
             subprocess.run(
                 [
                     "edge-tts",
                     "--voice",
-                    TAMIL_VOICE,
+                    voice_name,
                     f"--rate={VOICE_RATE}",
                     "--text",
                     text,
@@ -228,7 +261,10 @@ def synth_tts_segment(text, out_file):
 
 
 def create_voice_and_english_subtitles(scenes):
-    """தமிழ் குரல் + சப்ஸ்கிரைப் முடிவுரை உருவாக்கி 60 விநாடிக்குள் பொருத்துதல்"""
+    """ஆண்/பெண் தமிழ் குரலை மாற்றி உருவாக்கி 60 விநாடிக்குள் பொருத்துதல்"""
+    selected_voice = random.choice(TAMIL_VOICES)
+    print(f"  தேர்ந்தெடுக்கப்பட்ட தமிழ் குரல்: {selected_voice}")
+
     seg_files = []
     scene_durations = []
     subtitle_segments = []
@@ -238,14 +274,14 @@ def create_voice_and_english_subtitles(scenes):
         english_text = scene.get("english_subtitle", "").strip()
         seg_file = f"seg_{idx}.mp3"
 
-        seg_dur = synth_tts_segment(tamil_text, seg_file)
+        seg_dur = synth_tts_segment(tamil_text, seg_file, selected_voice)
         seg_files.append(seg_file)
         scene_durations.append(seg_dur)
         subtitle_segments.append((seg_dur, english_text))
 
     # இறுதியில் தமிழ் சப்ஸ்கிரைப் குரலைச் சேர்த்தல்
     outro_file = "seg_outro.mp3"
-    outro_dur = synth_tts_segment(SUBSCRIBE_OUTRO_TAMIL, outro_file)
+    outro_dur = synth_tts_segment(SUBSCRIBE_OUTRO_TAMIL, outro_file, selected_voice)
     seg_files.append(outro_file)
     scene_durations[-1] += outro_dur
     subtitle_segments.append((outro_dur, SUBSCRIBE_OUTRO_ENGLISH))
@@ -267,7 +303,11 @@ def create_voice_and_english_subtitles(scenes):
             "-c:a",
             "aac",
             "-b:a",
-            "192k",
+            "128k",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
             "voice_raw.m4a",
         ],
         check=True,
@@ -289,7 +329,11 @@ def create_voice_and_english_subtitles(scenes):
                 "-c:a",
                 "aac",
                 "-b:a",
-                "192k",
+                "128k",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
                 "voice.m4a",
             ],
             check=True,
@@ -432,7 +476,11 @@ def prepare_final_audio(voice_file):
                 "-c:a",
                 "aac",
                 "-b:a",
-                "192k",
+                "128k",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
                 "final_audio.m4a",
             ],
             check=True,
@@ -442,7 +490,7 @@ def prepare_final_audio(voice_file):
 
 
 def build_story_video(image_files, scene_durations, audio_file):
-    """1080x1920 Full HD (60fps) தரத்தில் Zoom எஃபெக்ட் மற்றும் சப்டைட்டில் சேர்த்தல்"""
+    """YouTube, Facebook & Instagram மூன்றிற்கும் பொருந்தும் 1080x1920 Full HD (60fps) வீடியோ"""
     fps = 60
     clip_files = []
 
@@ -534,8 +582,16 @@ def build_story_video(image_files, scene_durations, audio_file):
         "1:a",
         "-c:v",
         "libx264",
+        "-profile:v",
+        "high",
+        "-level",
+        "4.2",
         "-crf",
-        "16",
+        "18",
+        "-maxrate",
+        "8M",
+        "-bufsize",
+        "16M",
         "-preset",
         "medium",
         "-pix_fmt",
@@ -545,7 +601,11 @@ def build_story_video(image_files, scene_durations, audio_file):
         "-c:a",
         "aac",
         "-b:a",
-        "192k",
+        "128k",
+        "-ar",
+        "48000",
+        "-ac",
+        "2",
         "-shortest",
         "final_story_short.mp4",
     ]
@@ -699,7 +759,7 @@ def upload_to_instagram_reels(video_path, data):
             time.sleep(6)
             status_resp = requests.get(
                 f"{GRAPH_API_BASE}/{creation_id}",
-                params={"fields": "status_code", "access_token": ig_token},
+                params={"fields": "status_code,status", "access_token": ig_token},
                 timeout=30,
             ).json()
             status_code = status_resp.get("status_code")
@@ -738,9 +798,11 @@ def upload_to_instagram_reels(video_path, data):
 
 if __name__ == "__main__":
     genai_client = get_genai_client()
+    past_topics = load_past_topics()
+    print(f"0. {HISTORY_FILE}-ல் இருந்து {len(past_topics)} பழைய தலைப்புகள் படிக்கப்பட்டன.")
 
     print(f"1. Gemini மூலம் விசித்திரத் தகவல் ({NUM_SCENES} காட்சிகள்) உருவாக்கப்படுகிறது...")
-    info_data = generate_strange_info(genai_client, NUM_SCENES)
+    info_data = generate_strange_info(genai_client, NUM_SCENES, past_topics)
     scenes = info_data["scenes"][:NUM_SCENES]
     print("தலைப்பு:", info_data["title"])
 
@@ -762,3 +824,5 @@ if __name__ == "__main__":
     upload_to_youtube(final_video, info_data)
     upload_to_facebook_page(final_video, info_data)
     upload_to_instagram_reels(final_video, info_data)
+
+    save_topic_to_history(info_data["title"])
