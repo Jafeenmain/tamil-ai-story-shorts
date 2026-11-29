@@ -46,3 +46,16 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python main.py
+
+      - name: Save history.txt to repository
+        if: always()
+        run: |
+          touch history.txt
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add history.txt
+          if ! git diff --staged --quiet; then
+            git commit -m "Update history.txt with new topic"
+            git pull --rebase origin main
+            git push
+          fi
