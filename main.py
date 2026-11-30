@@ -26,11 +26,8 @@ SUBTITLE_FONT_SIZE = 8          # சிறிய அளவு: 8 அல்ல�
 SUBSCRIBE_OUTRO_TAMIL = "இந்த மாதிரி இன்னும் பல சுவாரசியமான தகவல்களுக்கு, இப்பவே சேனலை சப்ஸ்கிரைப் பண்ணிக்கோங்க."
 SUBSCRIBE_OUTRO_ENGLISH = "Subscribe for more wild facts."
 
-# ஒவ்வொரு வீடியோவுக்கும் ஆண்/பெண் குரல் தானாக மாறும்
-TAMIL_VOICES = [
-    "ta-IN-ValluvarNeural",     # ஆண் குரல்
-    "ta-IN-PallaviNeural",      # பெண் குரல்
-]
+# அனைத்து வீடியோக்களுக்கும் ஆண் தமிழ் குரல் மட்டும் (Valluvar Neural)
+TAMIL_VOICE = "ta-IN-ValluvarNeural"
 VOICE_RATE = "-2%"
 
 HISTORY_FILE = "history.txt"
@@ -102,7 +99,13 @@ def is_duplicate_topic(core_topic_en, title, past_topics):
             return True
         if clean_core and clean_core in entry_lower:
             return True
-        past_core = entry.split("|")[0].strip().lower()
+
+        parts = [p.strip() for p in entry.split("|")]
+        if len(parts) >= 4 and re.match(r"^\d{4}-\d{2}-\d{2}$", parts[0]):
+            past_core = parts[2].lower()
+        else:
+            past_core = parts[0].lower()
+
         past_words = normalize_words(past_core)
         if new_words and past_words:
             overlap = len(new_words & past_words) / max(1, min(len(new_words), len(past_words)))
@@ -320,8 +323,8 @@ def synth_tts_segment(text, out_file, voice_name):
 
 
 def create_voice_and_english_subtitles(scenes):
-    """ஆண்/பெண் தமிழ் குரலை மாற்றி உருவாக்கி 60 விநாடிக்குள் பொருத்துதல்"""
-    selected_voice = random.choice(TAMIL_VOICES)
+    """ஆண் தமிழ் குரலில் (ta-IN-ValluvarNeural) ஆடியோ உருவாக்கி 60 விநாடிக்குள் பொருத்துதல்"""
+    selected_voice = TAMIL_VOICE
     print(f"  தேர்ந்தெடுக்கப்பட்ட தமிழ் குரல்: {selected_voice} (வேகம்: {VOICE_RATE})")
 
     seg_files = []
