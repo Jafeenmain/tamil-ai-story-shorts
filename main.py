@@ -30,7 +30,7 @@ MAX_VIDEO_SECONDS = 59.0        # Shorts & Reels-க்காக 60 விநா
 THUMBNAIL_SCENE_INDEX = 0       # 0 = Scene 1 (Hook), 1 = Scene 2 ...
 
 # சப்டைட்டில் மொழி: "tamil" | "english" | "none"
-SUBTITLE_LANGUAGE = "tamil"
+SUBTITLE_LANGUAGE = "none"
 SUBTITLE_MAX_WORDS = 3          # ஒரு கேப்ஷன் துண்டில் அதிகபட்ச வார்த்தைகள் (தமிழ்: 3, ஆங்கிலம்: 5)
 SUBTITLE_FONT_SIZE_TAMIL = 11   # தமிழ் கேப்ஷன் அளவு (பெரிதாக்க 12-13, சிறிதாக்க 9-10)
 SUBTITLE_FONT_SIZE_ENGLISH = 8
@@ -152,12 +152,8 @@ def generate_strange_info(client, num_scenes, past_topics):
     now_ist = datetime.now(ist)
     today_str = now_ist.strftime("%Y-%m-%d %I:%M %p IST")
 
-    if now_ist.hour < 21:
-        topic_pool = SLOT_7PM_TOPICS
-        slot_label = "இரவு 7 மணிப் பதிவு (7 PM Edition)"
-    else:
-        topic_pool = SLOT_10PM_TOPICS
-        slot_label = "இரவு 10 மணிப் பதிவு (10 PM Edition)"
+    # ஒரே தினசரிப் பதிவு — அறிவியல் மற்றும் வரலாறு/மர்மத் தலைப்புகள் அனைத்தும் ஒரே தொகுப்பில்
+    topic_pool = SLOT_7PM_TOPICS + SLOT_10PM_TOPICS
 
     words_per_scene = "11 முதல் 13"
     hook_words = "6 முதல் 8"
@@ -198,7 +194,7 @@ def generate_strange_info(client, num_scenes, past_topics):
             )
 
         prompt = f"""
-        இன்றைய நேரம்: {today_str} ({slot_label})
+        இன்றைய நேரம்: {today_str}
         தகவல் வகை: {topic}
         {history_rule}{extra_reject_rule}
         "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி கேள்வி வாக்கியத்துடன் சேர்த்து மொத்தம் 50 முதல் 58 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு அரிதான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு. ஒவ்வொரு காட்சியும் குறுகியதாக, ஒவ்வொரு 4-6 விநாடிக்கும் புதிய படம் வருமாறு இருக்க வேண்டும்.
@@ -435,6 +431,9 @@ def create_voice_and_subtitles(scenes):
         subtitle_segments = [(d / speed, txt) for d, txt in subtitle_segments]
     else:
         os.replace("voice_raw.m4a", "voice.m4a")
+
+    if SUBTITLE_LANGUAGE == "none":
+        return "voice.m4a", scene_durations, sum(scene_durations)
 
     max_words = SUBTITLE_MAX_WORDS if use_tamil_subs else 5
 
