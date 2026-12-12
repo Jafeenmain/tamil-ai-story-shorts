@@ -49,7 +49,7 @@ TAMIL_VOICE = "ta-IN-ValluvarNeural"
 VOICE_RATE = "-2%"
 
 HISTORY_FILE = "history.txt"
-MAX_HISTORY_IN_PROMPT = 120
+MAX_HISTORY_IN_PROMPT = 400
 
 SLOT_7PM_TOPICS = [
     "ஆழ்கடல் உயிரினங்களின் விசித்திரமான உயிர்வாழும் தந்திரம்",
@@ -75,6 +75,16 @@ SLOT_10PM_TOPICS = [
     "பழங்காலக் கண்டுபிடிப்புகள் மற்றும் இன்றும் செயல்படும் புராதனத் தொழில்நுட்பம்",
     "உலகின் விசித்திரமான கிராமங்கள் அல்லது தனித்துவமான பழங்குடி மரபுகள்",
     "புகழ்பெற்ற ஓவியங்கள், புத்தகங்கள் அல்லது நினைவுச்சின்னங்களில் மறைந்திருக்கும் ரகசியம்",
+]
+
+# ஒவ்வொரு முறையும் வேறு கோணத்தில் தகவலைத் தேட வைக்கும் சீட் பட்டியல் (மீண்டும் வருவதைத் தடுக்க)
+ANGLES = [
+    "ஆசியா", "ஆப்பிரிக்கா", "தென் அமெரிக்கா", "வட அமெரிக்கா", "ஐரோப்பா",
+    "ஆஸ்திரேலியா மற்றும் பசிபிக் தீவுகள்", "ஆர்க்டிக் மற்றும் அண்டார்டிகா", "இந்தியா",
+    "தமிழ்நாடு அல்லது தென்னிந்தியா", "2000 ஆண்டுகளுக்கு முந்தைய பழங்காலம்",
+    "இடைக்காலம் (500 முதல் 1500 வரை)", "19 ஆம் நூற்றாண்டு", "20 ஆம் நூற்றாண்டு",
+    "கடந்த 20 ஆண்டுகளின் புதிய ஆராய்ச்சி", "மிகச் சிறிய (நுண்) அளவிலான உலகம்",
+    "மிகப் பெரிய (பிரம்மாண்ட) அளவிலான உலகம்",
 ]
 
 # Google AI பட மாடல்கள் (முதலில் Nano Banana 2.1, பிஸியாக இருந்தால் 3.1 Flash Lite Image)
@@ -183,8 +193,11 @@ def generate_strange_info(client, num_scenes, past_topics):
     info_data = None
     rejected_cores = []
 
-    for unique_try in range(3):
+    fallback_data = None
+
+    for unique_try in range(5):
         topic = random.choice(topic_pool)
+        angle = random.choice(ANGLES)
         extra_reject_rule = ""
         if rejected_cores:
             extra_reject_rule = (
@@ -196,6 +209,8 @@ def generate_strange_info(client, num_scenes, past_topics):
         prompt = f"""
         இன்றைய நேரம்: {today_str}
         தகவல் வகை: {topic}
+        இந்த முறை கவனம் செலுத்த வேண்டிய கோணம்: {angle}
+        மிகவும் பிரபலமான, எல்லோரும் ஏற்கனவே கேட்ட தகவல்களைத் தவிர்த்து, குறைவாக அறியப்பட்ட தகவலைத் தேர்ந்தெடு.
         {history_rule}{extra_reject_rule}
         "தினமும் ஒரு விசித்திரமான தகவல்" என்ற தலைப்பில் YouTube Shorts, Facebook மற்றும் Instagram Reels-க்காக (கடைசி கேள்வி வாக்கியத்துடன் சேர்த்து மொத்தம் 50 முதல் 58 விநாடிகள் ஓடும் அளவுக்கு) ஒரே ஒரு அரிதான, தனித்துவமான உண்மைத் தகவலை மட்டும் சுவாரசியமாக விளக்கும் தமிழ் ஸ்கிரிப்ட் உருவாக்கு. அதை சரியாக {num_scenes} காட்சிகளாக (scenes) பிரித்துக் கொடு. ஒவ்வொரு காட்சியும் குறுகியதாக, ஒவ்வொரு 4-6 விநாடிக்கும் புதிய படம் வருமாறு இருக்க வேண்டும்.
 
@@ -207,7 +222,7 @@ def generate_strange_info(client, num_scenes, past_topics):
         5. ஒவ்வொரு காட்சியின் english_subtitle-ம் மிகச் சுருக்கமாகவும் தெளிவாகவும் (4 முதல் 7 ஆங்கில வார்த்தைகளுக்குள்) இருக்க வேண்டும்.
         6. ஒவ்வொரு காட்சிக்கும் "pace" மதிப்பை "slow_mystery" (அமைதியான/மர்மமான காட்சி) அல்லது "intense_twist" (முக்கியத் திருப்பம்/அழுத்தமான காட்சி) என இரண்டில் ஒன்றைத் தேர்ந்தெடு. {num_scenes} காட்சிகளில் 2 அல்லது 3 மட்டும் intense_twist ஆக இருக்கட்டும்.
         7. ஒவ்வொரு image_prompt-ம் அந்தக் காட்சியின் ஒளி, சூழல், கேமரா கோணம் ஆகியவற்றை 25-35 ஆங்கில வார்த்தைகளில் 8K நிஜ சினிமா காட்சி போலத் தெளிவாக விவரிக்க வேண்டும். அடுத்தடுத்த காட்சிகளின் படங்கள் ஒன்றுக்கொன்று கோணத்திலும் நெருக்கத்திலும் (wide, close-up, macro, aerial) வேறுபட வேண்டும் (படத்தில் எந்த எழுத்தும்/text-ம் வரக்கூடாது, மிக வன்முறையான காட்சிகளைத் தவிர்க்கவும்).
-        8. "core_topic_en" என்பதில் இந்தத் தகவலின் மையப் பொருளை 2 முதல் 4 ஆங்கில வார்த்தைகளில் தெளிவாக எழுது (உதாரணம்: "Pistol Shrimp shockwave" அல்லது "Antikythera Mechanism").
+        8. "core_topic_en" என்பதில் இந்தத் தகவலின் மையப் பொருளை 2 முதல் 4 ஆங்கில வார்த்தைகளில் தெளிவாக எழுது (உயிரினம்/இடம்/நிகழ்வின் பெயர் + முக்கிய அம்சம்; முந்தைய வீடியோக்களின் பெயர்களை மீண்டும் எழுதாதே).
         9. முக்கியம்: "title", "description", ஹேஷ்டேக்குகள் மற்றும் "tags" ஆகியவை 100% ஆங்கிலத்தில் (English only — தமிழ் எழுத்துகள் வேண்டாம்) மட்டும் இருக்க வேண்டும். ஆனால் scenes-க்குள் உள்ள "tamil_text" மட்டும் இயல்பான பேச்சுத்தமிழில் இருக்க வேண்டும்.
 
         கீழே உள்ள சரியான JSON வடிவத்தில் மட்டும் பதில் கொடு:
@@ -258,7 +273,6 @@ def generate_strange_info(client, num_scenes, past_topics):
         title = parsed.get("title", "").strip()
         scenes = parsed.get("scenes", [])[:num_scenes]
         total_words = sum(len(s.get("tamil_text", "").split()) for s in scenes)
-        info_data = parsed
 
         if is_duplicate_topic(core_en, title, past_topics):
             print(f"  [Duplicate] '{core_en}' ஏற்கனவே உள்ளது — வேறு புதிய தகவல் கேட்கப்படுகிறது...")
@@ -267,10 +281,21 @@ def generate_strange_info(client, num_scenes, past_topics):
 
         if len(scenes) >= num_scenes and total_words >= 80:
             print(f"  புதிய மையப் பொருள்: {core_en} | மொத்த தமிழ் வார்த்தைகள்: {total_words}")
+            info_data = parsed
             break
 
+        # புதிய தலைப்பு, ஆனால் ஸ்கிரிப்ட் சிறியது — கடைசி வாய்ப்பாக மட்டும் வைத்துக்கொள்
+        if len(scenes) >= num_scenes:
+            fallback_data = parsed
         print(f"  ஸ்கிரிப்ட் சற்று சிறியது ({total_words} வார்த்தைகள்) — மீண்டும் உருவாக்கப்படுகிறது...")
 
+    if info_data is None:
+        info_data = fallback_data
+    if info_data is None:
+        raise RuntimeError(
+            "5 முயற்சிகளிலும் புதிய (மீண்டும் வராத) தலைப்பு கிடைக்கவில்லை — மீண்டும் இயக்கவும். "
+            "(பழைய தலைப்பு மீண்டும் பதிவேற்றப்படாமல் தடுக்கப்பட்டது)"
+        )
     return info_data
 
 
@@ -1034,6 +1059,8 @@ if __name__ == "__main__":
     info_data = generate_strange_info(genai_client, NUM_SCENES, past_topics)
     scenes = info_data["scenes"][:NUM_SCENES]
     print("தலைப்பு:", info_data["title"])
+    # படங்கள்/அப்லோட் தோல்வியடைந்தாலும் தலைப்பு மீண்டும் வராதபடி உடனே சேமிக்கிறோம்
+    save_topic_to_history(info_data["title"], info_data.get("core_topic_en", ""))
 
     print("2. தமிழ் குரல், கமெண்ட் கேள்வி முடிவுரை மற்றும் கேப்ஷன் உருவாக்கப்படுகிறது...")
     voice_file, durations, total_dur = create_voice_and_subtitles(scenes)
@@ -1058,5 +1085,3 @@ if __name__ == "__main__":
 
     upload_to_facebook_page(final_video, thumbnail_file, info_data)
     upload_to_instagram_reels(final_video, thumbnail_file, info_data)
-
-    save_topic_to_history(info_data["title"], info_data.get("core_topic_en", ""))
